@@ -1,5 +1,7 @@
 ## Tauri 2 Log
 
+## npm create tauri-app@latest
+
 ```bash
 jonas@jonas-lp:~/Desktop/tmp$ npm create tauri-app@latest
 npm warn Unknown builtin config "globalignorefile". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
@@ -34,4 +36,15 @@ For Desktop development, run:
 
 For Android development, run:
   npm run tauri android dev
+```
+
+## Other installs
+
+```bash
+$ sudo apt install libwebkit2gtk-4.1-dev
+$ sudo apt install librsvg2-dev
+$ curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+$ curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.7/install.sh | bash
+$ npm install --save-dev vitepress@next
+$ npm install --save-dev typedoc typedoc-plugin-markdown typedoc-vitepress-theme
 ```

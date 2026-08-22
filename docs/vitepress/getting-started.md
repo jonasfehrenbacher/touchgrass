@@ -1,12 +1,26 @@
 # Getting Started
 
-**Install dependencies**
+::: warning
+On Linux, `npm run tauri -- dev` can fail if the Tauri system packages are missing. Install the packages listed in [Development Environment](/development-environment).
+:::
+
+## Prerequisites
+
+Before running touchgrass, install:
+
+- Node.js and npm,
+- Rust and Cargo,
+- Tauri system packages for your operating system.
+
+See [Development Environment](/development-environment) for exact package names and setup details.
+
+## Install Dependencies
 
 ```bash
 npm install
 ```
 
-**Start the real desktop app in development**
+## Run The Desktop App
 
 ::: tip
 For normal development, use `npm run tauri -- dev`.
@@ -18,7 +32,7 @@ npm run tauri -- dev
 
 This command starts the Vite frontend dev server and the Tauri desktop app. You do not need to manually open a webserver.
 
-**Start only the frontend dev server**
+## Run Frontend Only
 
 ::: warning
 `npm run dev` does not start the native Tauri shell. Use it only when desktop behavior is not relevant.
@@ -30,7 +44,7 @@ npm run dev
 
 Use this only when you want to inspect the frontend in a browser-like environment. It does not start the desktop app shell.
 
-**Build only the frontend**
+## Build Frontend Only
 
 ```bash
 npm run build
@@ -38,7 +52,7 @@ npm run build
 
 This creates `dist/`.
 
-**Build the desktop app**
+## Build Desktop App
 
 ```bash
 npm run tauri -- build
@@ -46,7 +60,27 @@ npm run tauri -- build
 
 This runs the frontend build first, then builds and bundles the Tauri app.
 
-You do not need to run `tsc -w`. Vite handles TypeScript transpilation while serving/building. For type checking, use:
+## Documentation
+
+Start the documentation site:
+
+```bash
+npm run docs:dev
+```
+
+Build the documentation site:
+
+```bash
+npm run docs:build
+```
+
+Both commands generate the TypeScript API docs before running VitePress.
+
+## Type Checking
+
+You do not need to run `tsc -w`. Vite handles TypeScript transpilation while serving and building.
+
+For Svelte and TypeScript diagnostics, use:
 
 ```bash
 node node_modules/svelte-check/bin/svelte-check --tsconfig ./tsconfig.json

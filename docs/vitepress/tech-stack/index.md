@@ -47,32 +47,3 @@ Tauri owns the native desktop window. Vite owns frontend transformation and hot 
 Workday logic belongs in TypeScript under `src/app/modules/workday/`. Rust should be used for native capabilities, not for duplicating frontend business rules.
 
 Runtime behavior comes from `touchgrass.toml` where specified. Toolchain files such as `package.json`, `Cargo.toml`, `vite.config.ts`, and `tauri.conf.json` remain separate because their tools require them.
-
-## Versions
-
-```bash
-rustc --version
-rustc 1.98.0 (88d9e12ae 2026-08-18)
-
-cargo --version
-cargo 1.98.0 (797e8a9bc 2026-08-05)
-
-node --version
-v20.19.2
-
-npm --version
-11.16.0
-```
-
-## Installs
-
-- `sudo apt install libwebkit2gtk-4.1-dev`
-- `sudo apt install librsvg2-dev`
-- `curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh`
-- `curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.7/install.sh | bash` (nvm)
-- `npm install --save-dev vitepress@next`
-- `npm install --save-dev typedoc typedoc-plugin-markdown typedoc-vitepress-theme`
-
-## Used Tools
-
-- `meld`

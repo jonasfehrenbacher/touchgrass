@@ -15,6 +15,7 @@ export default defineConfig({
             { text: 'Home', link: '/' },
             { text: "Documentation", link: "/api/typescript/" },
             { text: "Getting Started", link: "/getting-started" },
+            { text: "Dev Env", link: "/development-environment" },
             { text: "Architecture", link: "/architecture" },
             { text: "Tech Stack", link: "/tech-stack/" },
             { text: "Project Structure", link: "/project-structure.md" },
@@ -26,6 +27,7 @@ export default defineConfig({
                 text: "Guide",
                 items: [
                     { text: "Getting Started", link: "/getting-started" },
+                    { text: "Dev Env", link: "/development-environment" },
                     { text: "Documentation", items: [
                         { text: "TypeScript", link: "/api/typescript/", items: typedocSidebar }
                     ] },
