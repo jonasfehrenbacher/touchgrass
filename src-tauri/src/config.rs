@@ -1,3 +1,8 @@
+//! Runtime configuration loading and validation.
+//!
+//! This module maps `touchgrass.toml` into typed Rust structures that can be
+//! returned to the frontend through Tauri IPC.
+
 use serde::{Deserialize, Serialize};
 use std::{
     fs,
@@ -15,6 +20,7 @@ use std::{
 
 ******************************************************************************************************************/
 
+/// Built-in fallback values for optional runtime configuration.
 struct Defaults;
 
 impl Defaults {
@@ -50,11 +56,17 @@ impl Defaults {
 
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(default, rename_all(serialize = "camelCase"))]
+/// Complete runtime configuration returned to the frontend.
 pub struct AppConfig {
+    /// Workday defaults and constraints.
     pub workday: WorkdayConfig,
+    /// Timer display and state configuration.
     pub timer: TimerConfig,
+    /// Startup behavior.
     pub startup: StartupConfig,
+    /// Overtime behavior.
     pub overtime: OvertimeConfig,
+    /// End-of-day notification and popup behavior.
     pub end_of_day: EndOfDayConfig,
 }
 
@@ -72,7 +84,9 @@ impl Default for AppConfig {
 
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(default, rename_all(serialize = "camelCase"))]
+/// Workday configuration loaded from `touchgrass.toml`.
 pub struct WorkdayConfig {
+    /// Default planned workday duration in seconds.
     pub default_duration_seconds: i64,
 }
 
@@ -86,11 +100,17 @@ impl Default for WorkdayConfig {
 
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(default, rename_all(serialize = "camelCase"))]
+/// Timer presentation and semantic state configuration.
 pub struct TimerConfig {
+    /// Configured desktop timer position.
     pub position: String,
+    /// Whether the timer window should stay above normal windows.
     pub always_on_top: bool,
+    /// Whether the timer should include seconds in its display.
     pub show_seconds: bool,
+    /// Timer background color as `#rrggbb`.
     pub background_color: String,
+    /// Semantic timer state thresholds and colors.
     pub states: TimerStatesConfig,
 }
 
@@ -108,9 +128,13 @@ impl Default for TimerConfig {
 
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(default, rename_all(serialize = "camelCase"))]
+/// Configuration for all semantic timer states.
 pub struct TimerStatesConfig {
+    /// Configuration used while the workday is in the normal working state.
     pub working: WorkingTimerStateConfig,
+    /// Configuration used when the workday is nearing its end.
     pub ending: EndingTimerStateConfig,
+    /// Configuration used after the planned end time has passed.
     pub overtime: OvertimeTimerStateConfig,
 }
 
@@ -126,8 +150,11 @@ impl Default for TimerStatesConfig {
 
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(default, rename_all(serialize = "camelCase"))]
+/// Timer state configuration for the normal working phase.
 pub struct WorkingTimerStateConfig {
+    /// Minimum remaining duration ratio required for this state.
     pub min_remaining_ratio: Option<f64>,
+    /// Text color as `#rrggbb`.
     pub text_color: String,
 }
 
@@ -142,8 +169,11 @@ impl Default for WorkingTimerStateConfig {
 
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(default, rename_all(serialize = "camelCase"))]
+/// Timer state configuration for the ending phase.
 pub struct EndingTimerStateConfig {
+    /// Minimum remaining duration ratio required for this state.
     pub min_remaining_ratio: Option<f64>,
+    /// Text color as `#rrggbb`.
     pub text_color: String,
 }
 
@@ -158,8 +188,11 @@ impl Default for EndingTimerStateConfig {
 
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(default, rename_all(serialize = "camelCase"))]
+/// Timer state configuration for overtime.
 pub struct OvertimeTimerStateConfig {
+    /// Optional minimum remaining ratio for schema consistency.
     pub min_remaining_ratio: Option<f64>,
+    /// Text color as `#rrggbb`.
     pub text_color: String,
 }
 
@@ -174,7 +207,9 @@ impl Default for OvertimeTimerStateConfig {
 
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(default, rename_all(serialize = "camelCase"))]
+/// Startup behavior loaded from runtime configuration.
 pub struct StartupConfig {
+    /// Whether touchgrass should launch when the operating system starts.
     pub launch_on_boot: bool,
 }
 
@@ -188,7 +223,9 @@ impl Default for StartupConfig {
 
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(default, rename_all(serialize = "camelCase"))]
+/// Overtime behavior loaded from runtime configuration.
 pub struct OvertimeConfig {
+    /// Whether overtime should count upward after the planned end time.
     pub count_up: bool,
 }
 
@@ -202,10 +239,15 @@ impl Default for OvertimeConfig {
 
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(default, rename_all(serialize = "camelCase"))]
+/// End-of-day behavior loaded from runtime configuration.
 pub struct EndOfDayConfig {
+    /// Whether to show a native notification.
     pub notification: bool,
+    /// Whether to play a sound.
     pub sound: bool,
+    /// Whether to show an end-of-day popup.
     pub show_popup: bool,
+    /// Message displayed when the workday ends.
     pub message: String,
 }
 
@@ -231,9 +273,11 @@ impl Default for EndOfDayConfig {
 
 ***************************************************************************************************/
 
+/// Loads and validates `touchgrass.toml`.
 pub struct ConfigLoader;
 
 impl ConfigLoader {
+    /// Loads the runtime configuration from `touchgrass.toml`.
     pub fn load() -> Result<AppConfig, String> {
         let path = Self::config_path()?;
         let source = Self::read_source(&path)?;
