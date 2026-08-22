@@ -6,6 +6,10 @@ export default defineConfig({
     description: "A lightweight app that helps you stop working when your workday is over.",
     themeConfig: {
         // https://vitepress.dev/reference/default-theme-config
+        search: {
+            provider: "local"
+        },
+
         nav: [
             { text: 'Home', link: '/' },
             { text: "Getting Started", link: "/getting-started" },
