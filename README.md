@@ -4,6 +4,30 @@
 
 touchgrass is a lightweight desktop app that helps you stop working when your workday is over.  The app starts automatically when the computer boots and prompts you to begin your workday. It tracks your remaining work time in a small, always-visible countdown timer and makes it increasingly obvious when it is time to stop.
 
+## Dev workflow
+
+**Run:**
+```bash
+npm run tauri -- dev
+```
+
+**What happens:**
+```text
+🡆 Start Tauri CLI.
+🡆 Tauri reads src-tauri/tauri.conf.json.
+🡆 Tauri runs `npm run dev` (from beforeDevCommand).
+🡆 `npm run dev` starts Vite.
+🡆 Vite reads vite.config.ts.
+🡆 Vite starts the dev server at http://localhost:1420.
+🡆 Tauri starts Cargo with `cargo run` (for the Rust app in src-tauri/).
+🡆 Cargo compiles the native Tauri shell.
+🡆 The Tauri shell opens a desktop window.
+🡆 The desktop window requests http://localhost:1420 from Vite.
+🡆 Vite reads index.html, src/main.ts, and imported Svelte files.
+🡆 Vite transforms TypeScript and Svelte on demand and sends JavaScript/CSS to the Tauri window.
+🡆 When files change, Vite updates the window through hot module replacement.
+```
+
 ## See also
 
 - [Tech Stack](docs/tech-stack.d/tech-stack.md)
