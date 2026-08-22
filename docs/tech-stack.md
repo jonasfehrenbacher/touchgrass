@@ -35,7 +35,7 @@ npm --version
 - `sudo apt install librsvg2-dev`
 - `curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh`
 - `curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.7/install.sh | bash` (nvm)
-- npm run tauri --build
+- `npm install --save-dev vitepress@next`
 
 ## Used Tools
 

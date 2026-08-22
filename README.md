@@ -28,6 +28,19 @@ npm run tauri -- dev
 🡆 When files change, Vite updates the window through hot module replacement.
 ```
 
+**Create & run documentation:**
+```bash
+npm run docs:dev
+```
+
+This uses **VitePress** which can combine:
+- handwritten markdown
+- TypeDoc (TypeScript API -> markdown)
+- sveld (svelte components -> markdown)
+- rustdoc (RUST API -> HTML) 
+
+VitePress is installed via npm and its data lies in this project in `docs/vitepress`.
+
 ## See also
 
 - [Tech Stack](docs/tech-stack.d/tech-stack.md)

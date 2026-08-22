@@ -9,3 +9,5 @@
 .env
 .env.*
 !.env.example
+docs/vitepress/.vitepress/dist
+docs/vitepress/.vitepress/cache
