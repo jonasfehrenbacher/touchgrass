@@ -1,0 +1,99 @@
+# Architecture
+
+This project uses **Tauri** and Tauri runs **Rust** for its backend. Furthermore this Tauri app uses for its frontend flavor **Vite** as build system for **Svelte** and **TypeScript**.
+
+## Build Flow
+
+In development, Tauri starts Vite, then opens a native desktop window pointed at Vite's dev server.
+
+In production, Vite writes static frontend files to `dist/`, then Tauri packages those files into the desktop app.
+
+**Development**
+
+```text
+npm run tauri -- dev
+-> Tauri CLI reads src-tauri/tauri.conf.json
+-> Tauri runs npm run dev from beforeDevCommand
+-> Vite reads vite.config.ts
+-> Vite compiles src/main.ts and Svelte files
+-> Cargo compiles src-tauri Rust code
+-> Tauri opens a desktop window pointed at http://localhost:1420
+```
+
+**Production**
+
+```text
+npm run tauri -- build
+-> Tauri CLI reads src-tauri/tauri.conf.json
+-> Tauri runs npm run build from beforeBuildCommand
+-> Vite writes static frontend files to dist/
+-> Cargo builds the native app
+-> Tauri bundles the native app plus frontend files
+```
+
+## Core and App
+
+touchgrass is split into application-independent helpers and touchgrass-specific application code.
+
+```text
+src/
+├── core/
+└── app/
+```
+
+### Dependency Direction
+
+Application code may depend on core code:
+
+```text
+app/ -> core/
+```
+
+Core code must not depend on application code. This keeps reusable helpers free from touchgrass concepts such as workdays, timer states, views, and configuration.
+
+### Core
+
+`src/core/` contains generic code that could be useful outside touchgrass.
+
+The current core area is focused on time helpers such as durations, countdown calculations, and local time formatting. Core code must stay independent of platform behavior, Svelte views, Tauri APIs, and touchgrass-specific configuration.
+
+### App
+
+`src/app/` contains touchgrass-specific behavior:
+
+- configuration handling,
+- workday state,
+- views,
+- themes,
+- desktop integration.
+
+Workday logic belongs in `src/app/modules/workday/`. Views consume workday state, but they do not own timer calculations, persistence rules, or state transitions.
+
+## Workday Module
+
+The workday module owns the application rules for a working day:
+
+- start and end time,
+- configured duration,
+- active workday state,
+- remaining time,
+- overtime,
+- semantic timer states.
+
+Timer calculations use absolute timestamps. A decrementing counter is never the source of truth.
+
+## Views
+
+Views are presentation code. They render setup, timer, and end-of-day UI based on application state.
+
+Platform-specific presentation stays outside the shared workday logic. Desktop behavior such as always-on-top windows, positioning, notifications, and startup integration should not leak into core timer calculations.
+
+## Native Boundary
+
+Tauri provides the native desktop shell and platform integration. Rust is used for Tauri/native behavior, not for duplicating frontend workday rules.
+
+The frontend is responsible for the user interface and touchgrass application state. Native code should expose only the platform capabilities the app needs.
+
+## Configuration
+
+Runtime behavior comes from `touchgrass.toml` where specified. Colors, thresholds, durations, messages, and behavior toggles should be read from configuration instead of duplicated as hard-coded application constants.

@@ -11,3 +11,4 @@
 !.env.example
 docs/vitepress/.vitepress/dist
 docs/vitepress/.vitepress/cache
+docs/vitepress/.vitepress/.temp

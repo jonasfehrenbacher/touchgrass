@@ -43,4 +43,4 @@ VitePress is installed via npm and its data lies in this project in `docs/vitepr
 
 ## See also
 
-- [Tech Stack](docs/tech-stack.d/tech-stack.md)
+- [Tech Stack](docs/vitepress/tech-stack/index.md)

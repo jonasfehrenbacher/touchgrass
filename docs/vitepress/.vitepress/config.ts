@@ -2,27 +2,59 @@ import { defineConfig } from 'vitepress'
 
 // https://vitepress.dev/reference/site-config
 export default defineConfig({
-  title: "touchgrass",
-  description: "A lightweight app that helps you stop working when your workday is over.",
-  themeConfig: {
-    // https://vitepress.dev/reference/default-theme-config
-    nav: [
-      { text: 'Home', link: '/' },
-      { text: 'Examples', link: '/markdown-examples' }
-    ],
+    title: "touchgrass",
+    description: "A lightweight app that helps you stop working when your workday is over.",
+    themeConfig: {
+        // https://vitepress.dev/reference/default-theme-config
+        nav: [
+            { text: 'Home', link: '/' },
+            { text: "Getting Started", link: "/getting-started" },
+            { text: "Architecture", link: "/architecture" },
+            { text: "Tech Stack", link: "/tech-stack/" },
+            { text: "Project Structure", link: "/project-structure.md" },
+            { text: "Tauri IPC", link: "/tauri-ipc" }
+        ],
 
-    sidebar: [
-      {
-        text: 'Examples',
-        items: [
-          { text: 'Markdown Examples', link: '/markdown-examples' },
-          { text: 'Runtime API Examples', link: '/api-examples' }
+        sidebar: [
+            {
+                text: "Guide",
+                items: [
+                    { text: "Getting Started", link: "/getting-started" },
+                    { text: "Architecture", link: "/architecture" },
+                    { text: "Project Structure", link: "/project-structure.md" },
+                    { text: "Tauri IPC", link: "/tauri-ipc" }
+                ]
+            },
+            {
+                text: "Tech Stack",
+                items: [
+                    { text: "Overview", link: "/tech-stack/" },
+                    { text: "Tauri", link: "/tech-stack/tauri" },
+                    { text: "Svelte", link: "/tech-stack/svelte" },
+                    { text: "Vite", link: "/tech-stack/vite" },
+                    { text: "Rust", link: "/tech-stack/rust" }
+                ]
+            },
+            {
+                text: "Examples",
+                collapsed: true,
+                items: [
+                    { text: "Markdown Examples", link: "/examples/markdown-examples" },
+                    { text: "Runtime API Examples", link: "/examples/api-examples" }
+                ]
+            },
+            {
+                text: "Notes",
+                collapsed: true,
+                items: [
+                    { text: "Generated App Comparison", link: "/notes/generated-app-comparison" },
+                    { text: "Tauri Setup Log", link: "/notes/tauri-setup-log" }
+                ]
+            }
+        ],
+
+        socialLinks: [
+            { icon: 'github', link: 'https://github.com/Purogurama-kun/touchgrass' }
         ]
-      }
-    ],
-
-    socialLinks: [
-      { icon: 'github', link: 'https://github.com/vuejs/vitepress' }
-    ]
-  }
+    }
 })

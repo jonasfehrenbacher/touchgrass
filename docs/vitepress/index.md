@@ -4,22 +4,21 @@ layout: home
 
 hero:
   name: "touchgrass"
-  text: "A lightweight app that helps you stop working when your workday is over."
-  tagline: My great project tagline
+  text: "A lightweight desktop app that helps you notice when it is time to stop working."
+  tagline: Your workday has an end.
   actions:
     - theme: brand
-      text: Markdown Examples
-      link: /markdown-examples
+      text: Get Started
+      link: /getting-started
     - theme: alt
-      text: API Examples
-      link: /api-examples
+      text: Architecture
+      link: /architecture
 
 features:
-  - title: Feature A
-    details: Lorem ipsum dolor sit amet, consectetur adipiscing elit
-  - title: Feature B
-    details: Lorem ipsum dolor sit amet, consectetur adipiscing elit
-  - title: Feature C
-    details: Lorem ipsum dolor sit amet, consectetur adipiscing elit
+  - title: Small desktop timer
+    details: Shows a compact countdown during the workday and switches to overtime after the planned end time.
+  - title: Config-driven behavior
+    details: Runtime behavior such as duration, timer appearance, and end-of-day signals comes from touchgrass.toml.
+  - title: Clear architecture
+    details: Workday logic stays separate from views and platform-specific Tauri integration.
 ---
-
