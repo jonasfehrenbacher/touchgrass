@@ -1,6 +1,6 @@
 [workday]
-duration_unit = "hour"
-default_duration = 8
+# Workday duration is in seconds.
+default_duration_seconds = 28800
 
 [timer]
 position = "top-left"

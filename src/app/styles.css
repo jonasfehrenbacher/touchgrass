@@ -52,6 +52,13 @@ input {
   font-weight: 700;
 }
 
+.setup__error {
+  margin: 0 0 20px;
+  color: #fecaca;
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+
 .setup__defaults {
   display: grid;
   gap: 12px;

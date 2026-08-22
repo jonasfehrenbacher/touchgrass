@@ -17,12 +17,12 @@
 - Load `touchgrass.toml`.
 - Add typed configuration.
 - Validate required values.
-- Support numeric duration plus unit, for example:
+- Support duration in seconds, for example:
 
 ```toml
 [workday]
-duration_unit = "hour"
-default_duration = 8
+# Workday duration is in seconds.
+default_duration_seconds = 28800
 ```
 
 - Keep timer colors, thresholds, messages, and behavior configurable.

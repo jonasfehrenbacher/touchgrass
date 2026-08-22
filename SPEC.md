@@ -8,7 +8,7 @@ It starts with the operating system, asks the user to confirm the current start 
 ## 2. Goals
 - Start automatically with the operating system.
 - Default start time to the current local time.
-- Default duration to `8` with `duration_unit = "hour"`.
+- Default duration to `28800` seconds.
 - Show a small countdown during the workday.
 - Keep the timer visible above normal desktop windows where supported.
 - Distinguish `working`, `ending`, and `overtime`.
@@ -70,8 +70,8 @@ Toolchain files such as `package.json`, `Cargo.toml`, and `tauri.conf.json` rema
 Example:
 ```toml
 [workday]
-duration_unit = "hour"
-default_duration = 8
+# Workday duration is in seconds.
+default_duration_seconds = 28800
 
 [timer]
 position = "top-left"
@@ -102,14 +102,11 @@ sound = true
 show_popup = true
 message = "Touch grass."
 ```
-Duration uses a numeric value plus a unit:
+Duration uses seconds:
 ```toml
-duration_unit = "hour"
-default_duration = 8
+# Workday duration is in seconds.
+default_duration_seconds = 28800
 ```
-Initial units: `second`, `minute`, `hour`.
-
-Do not use encoded values such as `"8h"`.
 
 Rules:
 
