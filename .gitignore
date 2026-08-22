@@ -13,3 +13,4 @@ docs/vitepress/.vitepress/dist
 docs/vitepress/.vitepress/cache
 docs/vitepress/.vitepress/.temp
 docs/vitepress/api/typescript
+docs/vitepress/public/api/rust
