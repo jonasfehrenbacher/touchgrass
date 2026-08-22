@@ -142,22 +142,33 @@ Pressing **Close** exits without starting a workday.
 The primary application module is:
 ```text
 app/modules/workday/
-├── workday.ts
-├── timer.ts
-├── persistence.ts
-└── types.ts
+├── Workday.ts
+├── WorkdayTimer.ts
+└── persistence/
+    ├── WorkdayPersistence.ts
+    ├── WorkdayPersistenceSerializer.ts
+    └── LocalStorageWorkdayPersistence.ts
 ```
-`workday.ts` owns start, end-time calculation, active state, finish, and restore.
+`Workday.ts` owns the workday data shape, start, end-time calculation, active state, and finish behavior.
 
-`timer.ts` owns remaining time, overtime, semantic timer state, and formatting. It must contain no UI code, hard-coded colors, or platform-specific presentation.
+`WorkdayTimer.ts` owns remaining time, overtime, and semantic timer state. It must contain no UI code, hard-coded colors, or platform-specific presentation.
 
-`persistence.ts` stores enough state to restore a workday after restart:
+`persistence/` stores enough state to restore a workday after restart:
 ```text
 start_time
 duration
 end_time
 active
 ```
+Reusable countdown and duration code lives in:
+```text
+core/time/
+├── CountdownTimer.ts
+├── Duration.ts
+└── LocalTimeFormatter.ts
+```
+`core/time/` must remain independent of touchgrass-specific workday state, configuration, views, or platform presentation.
+
 Session, timer, and end-of-day all belong to this one domain module.
 ## 8. Timer Model
 The timer uses absolute timestamps:
@@ -256,6 +267,10 @@ touchgrass/
 ├── src/
 │   ├── main.ts
 │   ├── core/
+│   │   ├── time/
+│   │   │   ├── CountdownTimer.ts
+│   │   │   ├── Duration.ts
+│   │   │   └── LocalTimeFormatter.ts
 │   │   └── ...
 │   └── app/
 │       ├── App.svelte
@@ -264,10 +279,12 @@ touchgrass/
 │       │   └── types.ts
 │       ├── modules/
 │       │   └── workday/
-│       │       ├── workday.ts
-│       │       ├── timer.ts
-│       │       ├── persistence.ts
-│       │       └── types.ts
+│       │       ├── Workday.ts
+│       │       ├── WorkdayTimer.ts
+│       │       └── persistence/
+│       │           ├── WorkdayPersistence.ts
+│       │           ├── WorkdayPersistenceSerializer.ts
+│       │           └── LocalStorageWorkdayPersistence.ts
 │       ├── platform/
 │       │   └── ...
 │       ├── views/

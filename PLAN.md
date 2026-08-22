@@ -33,16 +33,23 @@ default_duration_seconds = 28800
 - Optional values fall back to defaults.
 - Application code consumes typed configuration values.
 
-## 3. Workday Module
+## 3. Workday Module — Done
 
 Implement:
 
 ```text
 app/modules/workday/
-├── workday.ts
-├── timer.ts
-├── persistence.ts
-└── types.ts
+├── Workday.ts
+├── WorkdayTimer.ts
+└── persistence/
+    ├── WorkdayPersistence.ts
+    ├── WorkdayPersistenceSerializer.ts
+    └── LocalStorageWorkdayPersistence.ts
+
+core/time/
+├── CountdownTimer.ts
+├── Duration.ts
+└── LocalTimeFormatter.ts
 ```
 
 - Start and finish a workday.
@@ -56,6 +63,10 @@ app/modules/workday/
 - Remaining time is derived from absolute timestamps.
 - Timer state changes correctly between `working`, `ending`, and `overtime`.
 - An active workday can be restored after restart.
+
+**Status:**
+- Done in the workday module.
+- The default views still need to consume this module in phase 4.
 
 ## 4. Default Views
 
