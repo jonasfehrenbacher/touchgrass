@@ -33,6 +33,38 @@ For normal desktop development, prefer:
 npm run tauri -- dev
 ```
 
+## Used Features
+
+### Dev Server
+
+Vite serves the frontend during development. In touchgrass, Tauri loads that dev server instead of opening a separate browser workflow.
+
+Further reading: [Vite getting started](https://vite.dev/guide/)
+
+### Svelte Plugin
+
+The Svelte Vite plugin lets Vite compile `.svelte` files. touchgrass configures it in `vite.config.ts`.
+
+Further reading: [Vite plugins](https://vite.dev/guide/using-plugins)
+
+### TypeScript Transpilation
+
+Vite transpiles TypeScript for the browser/WebView. Type checking is handled separately by Svelte tooling.
+
+Further reading: [Vite TypeScript support](https://vite.dev/guide/features.html#typescript)
+
+### Hot Module Replacement
+
+Vite can update frontend modules while the app is running. This is useful for normal Svelte, TypeScript, and CSS changes under `src/`.
+
+Further reading: [Vite features](https://vite.dev/guide/features.html)
+
+### Production Build
+
+Vite writes the frontend build output to `dist/`. Tauri packages that output into the desktop app.
+
+Further reading: [Building for production](https://vite.dev/guide/build)
+
 ## References
 
 - [Vite documentation](https://vite.dev/)
