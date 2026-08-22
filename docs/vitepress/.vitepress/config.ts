@@ -1,4 +1,5 @@
 import { defineConfig } from 'vitepress'
+import typedocSidebar from "../api/typescript/typedoc-sidebar.json" with { type: "json" };
 
 // https://vitepress.dev/reference/site-config
 export default defineConfig({
@@ -12,6 +13,7 @@ export default defineConfig({
 
         nav: [
             { text: 'Home', link: '/' },
+            { text: "Documentation", link: "/api/typescript/" },
             { text: "Getting Started", link: "/getting-started" },
             { text: "Architecture", link: "/architecture" },
             { text: "Tech Stack", link: "/tech-stack/" },
@@ -24,6 +26,9 @@ export default defineConfig({
                 text: "Guide",
                 items: [
                     { text: "Getting Started", link: "/getting-started" },
+                    { text: "Documentation", items: [
+                        { text: "TypeScript", link: "/api/typescript/", items: typedocSidebar }
+                    ] },
                     { text: "Architecture", link: "/architecture" },
                     { text: "Project Structure", link: "/project-structure.md" },
                     { text: "Tauri IPC", link: "/tauri-ipc" }

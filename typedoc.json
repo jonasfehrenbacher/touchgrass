@@ -1,0 +1,24 @@
+{
+    "$schema": "https://typedoc.org/schema.json",
+    "plugin": [
+        "typedoc-plugin-markdown",
+        "typedoc-vitepress-theme"
+    ],
+    "tsconfig": "./tsconfig.json",
+    "entryPoints": [
+        "./src/core/time/index.ts",
+        "./src/app/modules/workday/index.ts"
+    ],
+    "entryPointStrategy": "resolve",
+    "out": "./docs/vitepress/api/typescript",
+    "docsRoot": "./docs/vitepress",
+    "readme": "none",
+    "excludePrivate": true,
+    "excludeInternal": true,
+    "sidebar": {
+        "autoConfiguration": true,
+        "format": "vitepress",
+        "pretty": true,
+        "collapsed": true
+    }
+}
