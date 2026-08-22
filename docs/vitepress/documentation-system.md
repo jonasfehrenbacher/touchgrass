@@ -82,6 +82,30 @@ The TypeScript API docs are generated from public barrel files:
 
 These files define what TypeDoc treats as public TypeScript API. Add exports there only when a symbol should appear in the generated API reference.
 
+## Static Rust Docs
+
+Rustdoc generates a complete HTML site with its own CSS, JavaScript, search index, source pages, and links between pages. VitePress should serve that output as static files instead of processing it as Markdown documentation.
+
+That is why copied rustdoc output belongs under:
+
+```text
+docs/vitepress/public/api/rust/
+```
+
+VitePress copies files from `public/` directly into the built site. A file such as:
+
+```text
+docs/vitepress/public/api/rust/touchgrass_lib/index.html
+```
+
+is served at:
+
+```text
+/api/rust/touchgrass_lib/index.html
+```
+
+Do not put rustdoc output directly under `docs/vitepress/api/rust/`. That directory is part of the VitePress source tree and is better suited to Markdown that VitePress should process, such as TypeDoc output.
+
 ## Planned API Docs
 
 sveld should only be added when Svelte components become reusable enough to document as component APIs. View-only implementation details should stay in handwritten docs or remain undocumented.
