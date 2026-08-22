@@ -1,5 +1,7 @@
 ## Tauri 2 Log
 
+This is a history log about the commands I used to setting this project up.
+
 ## npm create tauri-app@latest
 
 ```bash

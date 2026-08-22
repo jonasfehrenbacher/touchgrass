@@ -19,7 +19,8 @@ export default defineConfig({
             { text: "Architecture", link: "/architecture" },
             { text: "Tech Stack", link: "/tech-stack/" },
             { text: "Project Structure", link: "/project-structure.md" },
-            { text: "Tauri IPC", link: "/tauri-ipc" }
+            { text: "Tauri IPC", link: "/tauri-ipc" },
+            { text: "Docs System", link: "/documentation-system" }
         ],
 
         sidebar: [
@@ -33,7 +34,8 @@ export default defineConfig({
                     ] },
                     { text: "Architecture", link: "/architecture" },
                     { text: "Project Structure", link: "/project-structure.md" },
-                    { text: "Tauri IPC", link: "/tauri-ipc" }
+                    { text: "Tauri IPC", link: "/tauri-ipc" },
+                    { text: "Documentation System", link: "/documentation-system" }
                 ]
             },
             {
