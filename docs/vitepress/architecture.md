@@ -43,6 +43,10 @@ src/
 
 ### Dependency Direction
 
+::: warning
+`core/` must not depend on `app/`. Keep touchgrass-specific concepts out of reusable helpers.
+:::
+
 Application code may depend on core code:
 
 ```text
@@ -69,9 +73,17 @@ The current core area is focused on time helpers such as durations, countdown ca
 
 Workday logic belongs in `src/app/modules/workday/`. Views consume workday state, but they do not own timer calculations, persistence rules, or state transitions.
 
-## Workday Module
+## Modules
 
-The workday module owns the application rules for a working day:
+::: info
+The workday timer uses absolute timestamps so it remains correct after sleep, suspension, stalls, or restart.
+:::
+
+A module groups one touchgrass application concern under `src/app/modules/`.
+
+Modules own application-specific state and rules. They expose state or operations that views can consume, but they do not depend on a specific view implementation.
+
+The current main module is `workday`. It owns the rules for a working day:
 
 - start and end time,
 - configured duration,

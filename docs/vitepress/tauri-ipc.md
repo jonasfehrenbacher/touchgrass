@@ -1,5 +1,9 @@
 # Tauri IPC
 
+::: warning
+Do not move workday calculations into Rust just because IPC exists. Use Rust for native capabilities.
+:::
+
 Tauri IPC is the boundary between the Svelte frontend and the native Rust side of touchgrass.
 
 Use IPC only for capabilities that require native access. Keep workday rules, timer calculations, and view state in the frontend application code unless there is a concrete platform reason to move them.
@@ -57,6 +61,10 @@ Result<T, String>
 The frontend should treat IPC calls as fallible. Native access can fail because of invalid configuration, missing permissions, unsupported platforms, or operating system behavior.
 
 ## Naming
+
+::: danger
+Avoid broad IPC commands such as `run_action`. Native commands should expose specific capabilities with clear inputs and outputs.
+:::
 
 Use command names that describe a specific native capability:
 

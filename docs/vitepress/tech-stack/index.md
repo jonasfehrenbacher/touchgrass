@@ -23,6 +23,10 @@ In development, Tauri starts Vite and opens a desktop window pointed at the Vite
 
 In production, Vite writes static frontend files to `dist/`, then Tauri packages those files into the desktop app.
 
+::: details Why Vite and Tauri both run during development
+Tauri owns the native desktop window. Vite owns frontend transformation and hot reload. During development, Tauri starts Vite through `beforeDevCommand`, then opens a native window pointed at the Vite dev server.
+:::
+
 ## Pages
 
 - [Tauri](./tauri.md)
