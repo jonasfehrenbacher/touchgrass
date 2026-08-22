@@ -1,9 +1,10 @@
 <script lang="ts">
     import { onMount } from "svelte";
     import { loadConfig, type AppConfig } from "./config";
-    import { formatLocalTime } from "../core/time";
+    import { LocalTimeFormatter } from "../core/time/LocalTimeFormatter";
 
-    const defaultStartTime = formatLocalTime(new Date());
+    const localTimeFormatter = new LocalTimeFormatter();
+    const defaultStartTime = localTimeFormatter.format(new Date());
 
     let config: AppConfig | null = null;
     let configError = "";
