@@ -8,9 +8,12 @@
     "build": "node node_modules/vite/bin/vite.js build",
     "preview": "node node_modules/vite/bin/vite.js preview",
     "tauri": "node node_modules/@tauri-apps/cli/tauri.js",
+    
     "docs:typescript": "typedoc",
-    "docs:dev": "npm run docs:typescript && vitepress dev docs/vitepress",
-    "docs:build": "npm run docs:typescript && vitepress build docs/vitepress",
+    "docs:rust": "cargo doc --manifest-path src-tauri/Cargo.toml --no-deps --document-private-items && rm -rf docs/vitepress/public/api/rust && mkdir -p docs/vitepress/public/api/rust && cp -R src-tauri/target/doc/. docs/vitepress/public/api/rust/",
+    "docs:api": "npm run docs:typescript && npm run docs:rust",
+    "docs:dev": "npm run docs:api && vitepress dev docs/vitepress",
+    "docs:build": "npm run docs:api && vitepress build docs/vitepress",
     "docs:preview": "vitepress preview docs/vitepress"
   },
   "dependencies": {

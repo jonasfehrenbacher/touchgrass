@@ -13,7 +13,10 @@ export default defineConfig({
 
         nav: [
             { text: 'Home', link: '/' },
-            { text: "Documentation", link: "/api/typescript/" },
+            { text: "Documentation", items: [
+                { text: "TypeScript", link: "/api/typescript/" },
+                { text: "Rust API", link: "/api/rust/touchgrass_lib/index.html", target: "_blank", rel: "noreferrer" },
+            ] },
             { text: "Getting Started", link: "/getting-started" },
             { text: "Dev Env", link: "/development-environment" },
             { text: "Architecture", link: "/architecture" },
@@ -30,7 +33,8 @@ export default defineConfig({
                     { text: "Getting Started", link: "/getting-started" },
                     { text: "Dev Env", link: "/development-environment" },
                     { text: "Documentation", items: [
-                        { text: "TypeScript", link: "/api/typescript/", items: typedocSidebar }
+                        { text: "TypeScript", link: "/api/typescript/", items: typedocSidebar },
+                        { text: "Rust API", link: "/api/rust/touchgrass_lib/index.html", target: "_blank", rel: "noreferrer" },
                     ] },
                     { text: "Architecture", link: "/architecture" },
                     { text: "Project Structure", link: "/project-structure.md" },

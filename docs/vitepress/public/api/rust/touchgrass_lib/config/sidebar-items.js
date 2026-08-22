@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"struct":["AppConfig","ConfigLoader","Defaults","EndOfDayConfig","EndingTimerStateConfig","OvertimeConfig","OvertimeTimerStateConfig","StartupConfig","TimerConfig","TimerStatesConfig","WorkdayConfig","WorkingTimerStateConfig"]};
