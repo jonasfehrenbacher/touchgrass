@@ -240,6 +240,12 @@
         padding: 8px 10px;
         font-weight: 600;
         cursor: pointer;
+        transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .setup__segment-option:not(.setup__segment-option--active):hover:not(:disabled) {
+        background: rgba(255, 255, 255, 0.06);
+        color: #f4f4f5;
     }
 
     .setup__segment-option--active {
@@ -285,11 +291,30 @@
         color: #14532d;
         padding: 9px 14px;
         font-weight: 700;
+        transition: filter 0.15s ease;
+    }
+
+    .setup__button:not(.setup__button--secondary):hover:not(:disabled) {
+        filter: brightness(0.9);
+    }
+
+    .setup__button:not(.setup__button--secondary):active:not(:disabled) {
+        filter: brightness(0.8);
     }
 
     .setup__button--secondary {
         border-color: #52525b;
         background: transparent;
         color: #f4f4f5;
+        transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .setup__button--secondary:hover:not(:disabled) {
+        background: rgba(255, 255, 255, 0.08);
+        border-color: #71717a;
+    }
+
+    .setup__button--secondary:active:not(:disabled) {
+        background: rgba(255, 255, 255, 0.12);
     }
 </style>

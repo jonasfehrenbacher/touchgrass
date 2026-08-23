@@ -88,11 +88,30 @@
         color: #14532d;
         padding: 9px 14px;
         font-weight: 700;
+        transition: filter 0.15s ease;
+    }
+
+    .early-finish__button:not(.early-finish__button--secondary):hover {
+        filter: brightness(0.9);
+    }
+
+    .early-finish__button:not(.early-finish__button--secondary):active {
+        filter: brightness(0.8);
     }
 
     .early-finish__button--secondary {
         border-color: #52525b;
         background: transparent;
         color: #f4f4f5;
+        transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .early-finish__button--secondary:hover {
+        background: rgba(255, 255, 255, 0.08);
+        border-color: #71717a;
+    }
+
+    .early-finish__button--secondary:active {
+        background: rgba(255, 255, 255, 0.12);
     }
 </style>
