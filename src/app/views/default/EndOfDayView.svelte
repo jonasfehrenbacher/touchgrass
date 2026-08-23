@@ -1,5 +1,6 @@
 <script lang="ts">
     import { WindowPresenter } from "../../desktop/WindowPresenter";
+    import GrassIcon from "../../components/GrassIcon.svelte";
 
     export let message = "";
     export let position = "center";
@@ -10,6 +11,7 @@
 
 <div class="end-of-day" role="dialog" aria-modal="true" aria-labelledby="end-of-day-title" data-tauri-drag-region="deep">
     <section class="end-of-day__panel" use:WindowPresenter.present={{ mode: "panel", position, alwaysOnTop }}>
+        <span class="end-of-day__icon"><GrassIcon size={20} color="#7de485" /></span>
         <p class="end-of-day__eyebrow">Workday ended</p>
         <h2 id="end-of-day-title" class="end-of-day__title">{message}</h2>
         <div class="end-of-day__actions">
@@ -33,10 +35,18 @@
     }
 
     .end-of-day__panel {
+        position: relative;
         width: 360px;
         border-radius: 12px;
         background: #27272a;
         padding: 24px;
+    }
+
+    .end-of-day__icon {
+        position: absolute;
+        top: 16px;
+        right: 16px;
+        line-height: 0;
     }
 
     .end-of-day__eyebrow {

@@ -3,6 +3,7 @@
     // workday has ended. Distinct from EndOfDayView in width, eyebrow color,
     // description line, and button labels.
     import { WindowPresenter } from "../../desktop/WindowPresenter";
+    import GrassIcon from "../../components/GrassIcon.svelte";
 
     export let message = "";
     export let position = "center";
@@ -13,6 +14,7 @@
 
 <div class="early-finish" role="dialog" aria-modal="true" aria-labelledby="early-finish-title" data-tauri-drag-region="deep">
     <section class="early-finish__panel" use:WindowPresenter.present={{ mode: "panel", position, alwaysOnTop }}>
+        <span class="early-finish__icon"><GrassIcon size={20} color="#7de485" /></span>
         <p class="early-finish__eyebrow">Workday</p>
         <h2 id="early-finish-title" class="early-finish__title">{message}</h2>
         <p class="early-finish__description">You still have time left. Do you want to leave early?</p>
@@ -37,10 +39,18 @@
     }
 
     .early-finish__panel {
+        position: relative;
         width: 400px;
         border-radius: 12px;
         background: #27272a;
         padding: 24px;
+    }
+
+    .early-finish__icon {
+        position: absolute;
+        top: 16px;
+        right: 16px;
+        line-height: 0;
     }
 
     .early-finish__eyebrow {

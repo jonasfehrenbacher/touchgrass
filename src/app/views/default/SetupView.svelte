@@ -2,6 +2,7 @@
     import { onDestroy } from "svelte";
     import { WindowPresenter } from "../../desktop/WindowPresenter";
     import { SetupInputParser } from "../../modules/workday/SetupInputParser";
+    import GrassIcon from "../../components/GrassIcon.svelte";
 
     export let startTime = "";
     export let duration = "";
@@ -85,7 +86,7 @@
         event.preventDefault();
         startWorkday();
     }}>
-        <p class="setup__eyebrow">touchgrass</p>
+        <p class="setup__eyebrow"><GrassIcon size={14} />touchgrass</p>
         <h1 id="setup-title" class="setup__title">Start your workday</h1>
 
         {#if error}
@@ -175,6 +176,9 @@
     }
 
     .setup__eyebrow {
+        display: flex;
+        align-items: center;
+        gap: 6px;
         margin: 0 0 8px;
         color: #86efac;
         font-size: 0.8rem;
