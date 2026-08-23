@@ -5,11 +5,11 @@
  * card, or the timer pill), so the transparent window always hugs what's visible
  * — no dead-zone margin. It also sets the window chrome for the presentation:
  *
- * - `panel`   — setup / end-of-day: centered, in the taskbar.
- * - `overlay` — timer / overtime: corner-placed, no taskbar.
+ * - `panel`   — setup / end-of-day: shown in the taskbar.
+ * - `overlay` — timer / overtime: no taskbar.
  *
- * Whether the window stays above other windows is per-presentation
- * (`alwaysOnTop`), so each state can decide independently.
+ * Placement (`position`) and whether the window floats above others
+ * (`alwaysOnTop`) are both per-presentation, so each state decides independently.
  *
  * Re-fits on any content size change. No-op outside Tauri so plain-browser dev
  * keeps working.
@@ -22,10 +22,10 @@ import {
 } from '@tauri-apps/api/window';
 
 export type WindowPresentation =
-    | { mode: 'panel'; alwaysOnTop: boolean }
+    | { mode: 'panel'; position: string; alwaysOnTop: boolean }
     | { mode: 'overlay'; position: string; alwaysOnTop: boolean };
 
-/** Gap kept between the overlay and the screen edge, in logical pixels. */
+/** Gap kept between the window and the screen edge, in logical pixels. */
 const EDGE_MARGIN = 16;
 
 function isTauriAvailable(): boolean {
@@ -33,11 +33,7 @@ function isTauriAvailable(): boolean {
 }
 
 function samePresentation(a: WindowPresentation, b: WindowPresentation): boolean {
-    if (a.mode !== b.mode || a.alwaysOnTop !== b.alwaysOnTop) {
-        return false;
-    }
-
-    return a.mode === 'panel' || a.position === (b as typeof a).position;
+    return a.mode === b.mode && a.position === b.position && a.alwaysOnTop === b.alwaysOnTop;
 }
 
 export function presentWindow(node: HTMLElement, presentation: WindowPresentation) {
@@ -84,18 +80,13 @@ export function presentWindow(node: HTMLElement, presentation: WindowPresentatio
 
             if (destroyed) return;
 
-            if (current.mode === 'panel') {
-                await appWindow.center();
-                return;
-            }
-
-            await placeInCorner(rect, current.position);
+            await placeAt(rect, current.position);
         } catch (error) {
             console.warn('[touchgrass] failed to size/place window:', error);
         }
     }
 
-    async function placeInCorner(rect: DOMRect, position: string): Promise<void> {
+    async function placeAt(rect: DOMRect, position: string): Promise<void> {
         const monitor = await currentMonitor();
 
         if (!monitor) {

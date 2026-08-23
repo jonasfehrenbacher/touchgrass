@@ -161,6 +161,7 @@
 {#if renderState.endOfDayVisible && config}
     <EndOfDayView
         message={config.state.endOfDay.message}
+        position={config.state.endOfDay.position}
         alwaysOnTop={config.state.endOfDay.alwaysOnTop}
         onDismiss={dismissEndOfDay}
         onFinish={finishWorkday}
@@ -170,7 +171,7 @@
         displayValue={renderState.timerDisplayValue}
         textColor={renderState.timerTextColor}
         backgroundColor={renderState.timerBackgroundColor}
-        overlayPosition={config.state.timer.position}
+        overlayPosition={config.state.overtime.position}
         alwaysOnTop={config.state.overtime.alwaysOnTop}
     />
 {:else if isTimerScreen && config}
@@ -187,6 +188,7 @@
         duration={renderState.setupDuration}
         error={renderState.setupError}
         disabled={!session}
+        position={config?.state.setup.position ?? "center"}
         alwaysOnTop={config?.state.setup.alwaysOnTop ?? false}
         onStart={startWorkday}
         onClose={closeApp}

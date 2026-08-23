@@ -30,6 +30,7 @@ struct Defaults;
 
 impl Defaults {
     const SETUP_DEFAULT_DURATION_SECONDS: i64 = 28800;
+    const SETUP_POSITION: &'static str = "center";
     const SETUP_ALWAYS_ON_TOP: bool = true;
     const TIMER_POSITION: &'static str = "bottom-left";
     const TIMER_ALWAYS_ON_TOP: bool = true;
@@ -41,9 +42,11 @@ impl Defaults {
     const ENDING_TEXT_COLOR: &'static str = "#ff9800";
     const OVERTIME_COUNT_UP: bool = true;
     const OVERTIME_TEXT_COLOR: &'static str = "#f44336";
+    const OVERTIME_POSITION: &'static str = "bottom-left";
     const OVERTIME_ALWAYS_ON_TOP: bool = true;
     const END_OF_DAY_SHOW_POPUP: bool = true;
     const END_OF_DAY_MESSAGE: &'static str = "Touch grass.";
+    const END_OF_DAY_POSITION: &'static str = "center";
     const END_OF_DAY_ALWAYS_ON_TOP: bool = true;
     const AUTOSTART_ENABLED: bool = true;
     const SYSTEM_NOTIFICATION: bool = true;
@@ -91,6 +94,8 @@ pub struct StateConfig {
 pub struct SetupStateConfig {
     /// Default planned workday duration in seconds presented by the setup screen.
     pub default_duration_seconds: i64,
+    /// Where the setup window is placed on screen.
+    pub position: String,
     /// Whether the setup window should stay above normal windows.
     pub always_on_top: bool,
 }
@@ -99,6 +104,7 @@ impl Default for SetupStateConfig {
     fn default() -> Self {
         Self {
             default_duration_seconds: Defaults::SETUP_DEFAULT_DURATION_SECONDS,
+            position: Defaults::SETUP_POSITION.to_string(),
             always_on_top: Defaults::SETUP_ALWAYS_ON_TOP,
         }
     }
@@ -184,6 +190,8 @@ pub struct OvertimeStateConfig {
     pub count_up: bool,
     /// Overtime text color as `#rrggbb`.
     pub text_color: String,
+    /// Where the overtime window is placed on screen.
+    pub position: String,
     /// Whether the overtime window should stay above normal windows.
     pub always_on_top: bool,
 }
@@ -193,6 +201,7 @@ impl Default for OvertimeStateConfig {
         Self {
             count_up: Defaults::OVERTIME_COUNT_UP,
             text_color: Defaults::OVERTIME_TEXT_COLOR.to_string(),
+            position: Defaults::OVERTIME_POSITION.to_string(),
             always_on_top: Defaults::OVERTIME_ALWAYS_ON_TOP,
         }
     }
@@ -206,6 +215,8 @@ pub struct EndOfDayStateConfig {
     pub show_popup: bool,
     /// Message displayed when the workday ends.
     pub message: String,
+    /// Where the end-of-day window is placed on screen.
+    pub position: String,
     /// Whether the end-of-day window should stay above normal windows.
     pub always_on_top: bool,
 }
@@ -215,6 +226,7 @@ impl Default for EndOfDayStateConfig {
         Self {
             show_popup: Defaults::END_OF_DAY_SHOW_POPUP,
             message: Defaults::END_OF_DAY_MESSAGE.to_string(),
+            position: Defaults::END_OF_DAY_POSITION.to_string(),
             always_on_top: Defaults::END_OF_DAY_ALWAYS_ON_TOP,
         }
     }

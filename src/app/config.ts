@@ -14,6 +14,7 @@ export interface StateConfig {
 
 export interface SetupStateConfig {
     defaultDurationSeconds: number;
+    position: string;
     alwaysOnTop: boolean;
 }
 
@@ -38,12 +39,14 @@ export interface TimerTierConfig {
 export interface OvertimeStateConfig {
     countUp: boolean;
     textColor: string;
+    position: string;
     alwaysOnTop: boolean;
 }
 
 export interface EndOfDayStateConfig {
     showPopup: boolean;
     message: string;
+    position: string;
     alwaysOnTop: boolean;
 }
 
@@ -72,7 +75,7 @@ export class ConfigLoader {
      */
     private static readonly DEV_FALLBACK_CONFIG: AppConfig = {
         state: {
-            setup: { defaultDurationSeconds: 28800, alwaysOnTop: true },
+            setup: { defaultDurationSeconds: 28800, position: 'center', alwaysOnTop: true },
             timer: {
                 position: 'bottom-left',
                 alwaysOnTop: true,
@@ -83,8 +86,8 @@ export class ConfigLoader {
                     ending: { minRemainingRatio: 0.0, textColor: '#ff9800' },
                 },
             },
-            overtime: { countUp: true, textColor: '#f44336', alwaysOnTop: true },
-            endOfDay: { showPopup: true, message: 'Touch grass.', alwaysOnTop: true },
+            overtime: { countUp: true, textColor: '#f44336', position: 'bottom-left', alwaysOnTop: true },
+            endOfDay: { showPopup: true, message: 'Touch grass.', position: 'center', alwaysOnTop: true },
         },
         system: {
             autostart: { enabled: true },

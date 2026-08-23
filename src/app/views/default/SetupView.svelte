@@ -7,6 +7,7 @@
     export let duration = "";
     export let error = "";
     export let disabled = false;
+    export let position = "center";
     export let alwaysOnTop = false;
     export let onStart: ((input: { startTime: string; duration: string }) => void) | undefined = undefined;
     export let onClose: (() => void) | undefined = undefined;
@@ -80,7 +81,7 @@
 </script>
 
 <main class="setup" data-tauri-drag-region="deep">
-    <form class="setup__panel" use:presentWindow={{ mode: "panel", alwaysOnTop }} aria-labelledby="setup-title" onsubmit={(event) => {
+    <form class="setup__panel" use:presentWindow={{ mode: "panel", position, alwaysOnTop }} aria-labelledby="setup-title" onsubmit={(event) => {
         event.preventDefault();
         startWorkday();
     }}>

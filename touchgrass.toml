@@ -7,6 +7,8 @@
 [state.setup]
 # Default workday duration presented by the setup screen, in seconds.
 default_duration_seconds = 28800
+# Where the setup window is placed on screen.
+position = "center"
 # Whether the setup window should stay above other windows.
 always_on_top = true
 
@@ -28,11 +30,13 @@ text_color = "#ff9800"
 [state.overtime]
 count_up = true
 text_color = "#f44336"
+position = "bottom-left"
 always_on_top = true
 
 [state.end_of_day]
 show_popup = true
 message = "Touch grass."
+position = "center"
 always_on_top = true
 
 [system.autostart]
