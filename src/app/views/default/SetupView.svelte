@@ -63,17 +63,15 @@
         }
 
         const end = new Date(start.getTime() + durationSeconds * 1000);
-        const dayOffset = wholeDaysBetween(start, end);
-        const suffix = dayOffset > 0 ? ` (+${dayOffset}d)` : "";
+        const crossesMidnight =
+            start.getFullYear() !== end.getFullYear() ||
+            start.getMonth() !== end.getMonth() ||
+            start.getDate() !== end.getDate();
+        const suffix = crossesMidnight
+            ? ` (${end.toLocaleDateString("en", { month: "short", day: "numeric" })})`
+            : "";
 
         return `${SetupInputParser.formatClockTime(end)}${suffix}`;
-    }
-
-    function wholeDaysBetween(start: Date, end: Date): number {
-        const startDay = new Date(start.getFullYear(), start.getMonth(), start.getDate()).getTime();
-        const endDay = new Date(end.getFullYear(), end.getMonth(), end.getDate()).getTime();
-
-        return Math.round((endDay - startDay) / 86_400_000);
     }
 
     function startWorkday(): void {

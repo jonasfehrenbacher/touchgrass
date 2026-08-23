@@ -5,11 +5,9 @@
 
 ## Backlog v2.0
 
-- [ ] `P3` `DOCS` | Use green color instead of purple
-- [ ] `P3` `DOCS` | Add as background image grass
 - [ ] `P3` `BUILD` | Test on windows
 - [ ] `P3` `UI` | I18N
-- [ ] `P3` `UI` | Instead of `(+1d)` show maybe `(next day)`
+- [x] `P3` `UI` | Instead of `(+1d)` show maybe `(next day)`
 - [ ] `P3` `DOCS` | In getting-started in the release build show also where the targets are, how to install the app and where to configure it in linux
 - [ ] `P3` `STATE` | make it possible to run the end of day state and overtime state at the same time (see [notes/state-lifecycle-redesign](/notes/state-lifecycle-redesign) "Future").
 
@@ -24,6 +22,8 @@
 
 ::: details Done
 
+- [x] `P3` `DOCS` | Use green color instead of purple
+- [x] `P3` `DOCS` | Add as background image grass
 - [x] `P2` `REFACTOR` | desktop endOfDay and presentWindow files. 
 - [x] `P1` `BUG` | add early finish work day component
 - [x] `P1` `BUG` | make timer pill in timer and overtime state clickable, so that it opens the end of day popup. This allows to finish workday earlier and allows to leave the overtime state which is currently not possible. Discoverability feature: Add a hover effect, show cursor pointer and add a tooltip ("Click to finish workday.").
