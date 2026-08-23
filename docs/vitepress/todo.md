@@ -15,16 +15,18 @@
 
 ## Backlog v1.0
 
-- [ ] `P3` `UI` | Improve timer__pill styling
+
 
 ## In work
 
-- [ ] `P1` `UI` | Do phase 6
+- [ ] `P1` `BUG` | make it possible to leave overtime state (with last change state switches automatically to overtiem state)
 
 ---
 
 ::: details Done
 
+- [x] `P3` `UI` | Improve timer__pill styling
+- [x] `P1` `FEATURE` | add tauri storage (localStorage is still used as alternative)
 - [x] `P2` `CONFIG` | overtime should have its own background color
 - [x] `P2` `CONFIG` | Make state.timer.tiers an array
 - [x] `P2` `REFACTOR` | State lifecycle & config redesign — see [notes/state-lifecycle-redesign](/notes/state-lifecycle-redesign). Covers: (a) rename config to `state.*` + `system.*` and timer `states` → `tiers`; (b) make overtime its own state (remove `overtime` from `TimerState`); (c) add `start`/`update`/`finish`/`end`/`render` lifecycle to states.

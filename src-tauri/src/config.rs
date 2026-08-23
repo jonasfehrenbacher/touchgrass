@@ -375,14 +375,15 @@ impl ConfigLoader {
 
     fn validate_hex_color(path: &str, value: &str) -> Result<(), String> {
         let bytes = value.as_bytes();
-        let valid = bytes.len() == 7
+        // Accept #rrggbb or #rrggbbaa (optional alpha for translucent pills).
+        let valid = (bytes.len() == 7 || bytes.len() == 9)
             && bytes[0] == b'#'
             && bytes[1..].iter().all(|byte| byte.is_ascii_hexdigit());
 
         if valid {
             Ok(())
         } else {
-            Err(format!("{path} must be a valid #rrggbb color."))
+            Err(format!("{path} must be a valid #rrggbb or #rrggbbaa color."))
         }
     }
 }

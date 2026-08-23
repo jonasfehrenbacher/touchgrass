@@ -16,23 +16,28 @@ always_on_top = true
 position = "bottom-left"
 always_on_top = true
 show_seconds = true
-background_color = "#000000"
+# Slightly translucent so the pill's blur/glass effect reads over the desktop.
+background_color = "#121212d1"
 
 # Countdown color tiers, selected by remaining-time ratio while counting down.
 # The tier with the highest min_remaining_ratio at or below the current remaining
 # ratio wins. Add as many as you like; if none match, the lowest tier is used.
 [[state.timer.tiers]]
 min_remaining_ratio = 0.5
-text_color = "#00c853"
+text_color = "#22c55e"
+
+[[state.timer.tiers]]
+min_remaining_ratio = 0.15
+text_color = "#f59e0b"
 
 [[state.timer.tiers]]
 min_remaining_ratio = 0.0
-text_color = "#ff9800"
+text_color = "#f97316"
 
 [state.overtime]
 count_up = true
-text_color = "#f44336"
-background_color = "#000000"
+text_color = "#f43f5e"
+background_color = "#121212d1"
 position = "bottom-left"
 always_on_top = true
 

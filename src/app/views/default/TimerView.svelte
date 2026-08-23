@@ -39,16 +39,28 @@
     }
 
     .timer__pill {
+        font-family:
+            ui-monospace, "SF Mono", "JetBrains Mono", "Cascadia Code",
+            "Roboto Mono", monospace;
         font-variant-numeric: tabular-nums;
-        font-size: 1.35rem;
-        font-weight: 700;
+        font-size: 1rem;
+        font-weight: 500;
+        letter-spacing: 0.06em;
         line-height: 1;
-        padding: 8px 16px;
+        padding: 6px 14px;
         border-radius: 999px;
         white-space: nowrap;
+        /* Slim modern pill: hairline edge + soft depth, colors from config. */
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        box-shadow:
+            0 1px 2px rgba(0, 0, 0, 0.4),
+            inset 0 1px 0 rgba(255, 255, 255, 0.06);
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
     }
 
     .timer--compact .timer__pill {
-        font-size: 1.25rem;
+        font-size: 0.9rem;
+        padding: 5px 12px;
     }
 </style>
