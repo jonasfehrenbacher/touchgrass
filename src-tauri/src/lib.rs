@@ -4,12 +4,8 @@
 //! calculations remain in TypeScript application modules.
 
 mod config;
-mod window;
 
-use tauri::Manager;
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
-
-use crate::window::WindowIntegration;
 
 /// Loads the runtime application configuration for the frontend.
 #[tauri::command]
@@ -18,10 +14,14 @@ fn get_config() -> Result<config::AppConfig, String> {
 }
 
 /// Applies configured native desktop integration once the app has started.
+///
+/// Window presentation (frameless overlay vs. setup panel) is owned by the
+/// frontend, since it depends on the active view; the Rust side only applies
+/// integration that must live outside the webview, such as OS autostart.
 struct DesktopIntegration;
 
 impl DesktopIntegration {
-    /// Applies window behavior and autostart from the loaded configuration.
+    /// Applies autostart from the loaded configuration.
     fn apply(app: &tauri::App) {
         let config = match config::ConfigLoader::load() {
             Ok(config) => config,
@@ -30,12 +30,6 @@ impl DesktopIntegration {
                 return;
             }
         };
-
-        if let Some(main_window) = app.get_webview_window("main") {
-            if let Err(error) = WindowIntegration::apply(&main_window, &config.timer) {
-                eprintln!("touchgrass: failed to apply window settings: {error}");
-            }
-        }
 
         Self::apply_autostart(app, config.startup.launch_on_boot);
     }
@@ -56,6 +50,33 @@ impl DesktopIntegration {
     }
 }
 
+/// Relaxes the minimum size request on the GTK window and every descendant
+/// widget (including the WebKitGTK webview).
+///
+/// On Linux the webview widget requests a minimum size (~230px) that window-level
+/// min-size hints can't override, which stops the frameless window from shrinking
+/// to small content like the timer pill. Forcing every widget's size request to
+/// 1x1 lets the frontend size the window to its content on every state.
+#[cfg(target_os = "linux")]
+fn relax_min_window_size(app: &tauri::App) {
+    use gtk::prelude::*;
+    use tauri::Manager;
+
+    let Some(window) = app.get_webview_window("main") else {
+        return;
+    };
+
+    if let Err(error) = window.with_webview(|webview| {
+        // Only relax WebKitGTK's size request.
+        webview.inner().set_size_request(1, 1);
+    }) {
+        eprintln!("touchgrass: failed to access webview: {error}");
+    }
+}
+
+#[cfg(not(target_os = "linux"))]
+fn relax_min_window_size(_app: &tauri::App) {}
+
 /// Starts the Tauri application.
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -67,6 +88,7 @@ pub fn run() {
         .plugin(tauri_plugin_notification::init())
         .setup(|app| {
             DesktopIntegration::apply(app);
+            relax_min_window_size(app);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![get_config])

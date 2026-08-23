@@ -152,21 +152,20 @@
     }
 </script>
 
-{#if isTimerScreen}
+{#if renderState.endOfDayVisible && config}
+    <EndOfDayView
+        message={config.endOfDay.message}
+        onDismiss={dismissEndOfDay}
+        onFinish={finishWorkday}
+    />
+{:else if isTimerScreen}
     <TimerView
         displayValue={renderState.timerDisplayValue}
         timerState={renderState.timerState}
         textColor={renderState.timerTextColor}
         backgroundColor={renderState.timerBackgroundColor}
+        overlayPosition={config?.timer.position ?? "top-left"}
     />
-
-    {#if renderState.endOfDayVisible && config}
-        <EndOfDayView
-            message={config.endOfDay.message}
-            onDismiss={dismissEndOfDay}
-            onFinish={finishWorkday}
-        />
-    {/if}
 {:else}
     <SetupView
         startTime={renderState.setupStartTime}

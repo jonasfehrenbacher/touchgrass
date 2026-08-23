@@ -1,11 +1,13 @@
 <script lang="ts">
+    import { presentWindow } from "../../desktop/presentWindow";
+
     export let message = "";
     export let onDismiss: (() => void) | undefined = undefined;
     export let onFinish: (() => void) | undefined = undefined;
 </script>
 
-<div class="end-of-day" role="dialog" aria-modal="true" aria-labelledby="end-of-day-title">
-    <section class="end-of-day__panel">
+<div class="end-of-day" role="dialog" aria-modal="true" aria-labelledby="end-of-day-title" data-tauri-drag-region="deep">
+    <section class="end-of-day__panel" use:presentWindow={{ mode: "panel" }}>
         <p class="end-of-day__eyebrow">Workday ended</p>
         <h2 id="end-of-day-title" class="end-of-day__title">{message}</h2>
         <div class="end-of-day__actions">
@@ -21,18 +23,16 @@
 
 <style>
     .end-of-day {
-        position: fixed;
-        inset: 0;
+        /* Transparent passthrough; the card below is the visible panel and the
+           window is sized to it by the fitWindow action. */
         display: grid;
         place-items: center;
-        background: rgba(24, 24, 27, 0.72);
-        padding: 24px;
+        background: transparent;
     }
 
     .end-of-day__panel {
-        width: min(100%, 360px);
-        border: 1px solid #52525b;
-        border-radius: 8px;
+        width: 360px;
+        border-radius: 12px;
         background: #27272a;
         padding: 24px;
     }

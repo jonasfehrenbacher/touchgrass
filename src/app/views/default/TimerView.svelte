@@ -1,37 +1,51 @@
 <script lang="ts">
+    import { presentWindow } from "../../desktop/presentWindow";
     import type { TimerState } from "../../modules/workday";
 
     export let displayValue = "";
     export let timerState: TimerState = "working";
     export let textColor = "";
     export let backgroundColor = "";
+    export let overlayPosition = "top-left";
 </script>
 
-<main class="timer" class:timer--overtime={timerState === "overtime"} style:background-color={backgroundColor}>
-    <output class="timer__value" style:color={textColor} aria-live="polite">
+<main
+    class="timer"
+    class:timer--overtime={timerState === "overtime"}
+    use:presentWindow={{ mode: "overlay", position: overlayPosition }}
+    data-tauri-drag-region="deep"
+>
+    <output
+        class="timer__pill"
+        style:background-color={backgroundColor}
+        style:color={textColor}
+        aria-live="polite"
+    >
         {displayValue}
     </output>
 </main>
 
 <style>
     .timer {
-        display: inline-grid;
-        min-width: 144px;
-        min-height: 64px;
+        /* Shrink-wraps the pill so the window is sized exactly to it. */
+        display: grid;
+        width: max-content;
+        height: max-content;
         place-items: center;
-        border: 1px solid #3f3f46;
-        border-radius: 8px;
-        padding: 12px 18px;
+        background: transparent;
     }
 
-    .timer__value {
+    .timer__pill {
         font-variant-numeric: tabular-nums;
         font-size: 1.35rem;
         font-weight: 700;
         line-height: 1;
+        padding: 8px 16px;
+        border-radius: 999px;
+        white-space: nowrap;
     }
 
-    .timer--overtime .timer__value {
+    .timer--overtime .timer__pill {
         font-size: 1.25rem;
     }
 </style>

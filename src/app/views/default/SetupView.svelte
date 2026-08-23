@@ -1,5 +1,6 @@
 <script lang="ts">
     import { onDestroy } from "svelte";
+    import { presentWindow } from "../../desktop/presentWindow";
     import { SetupInputParser } from "../../modules/workday/SetupInputParser";
 
     export let startTime = "";
@@ -77,8 +78,8 @@
     }
 </script>
 
-<main class="setup">
-    <form class="setup__panel" aria-labelledby="setup-title" onsubmit={(event) => {
+<main class="setup" data-tauri-drag-region="deep">
+    <form class="setup__panel" use:presentWindow={{ mode: "panel" }} aria-labelledby="setup-title" onsubmit={(event) => {
         event.preventDefault();
         startWorkday();
     }}>
@@ -157,16 +158,16 @@
 
 <style>
     .setup {
+        /* Transparent passthrough; the card below is the visible panel and the
+           window is sized to it by the fitWindow action. */
         display: grid;
-        min-height: 100vh;
         place-items: center;
-        padding: 24px;
+        background: transparent;
     }
 
     .setup__panel {
-        width: min(100%, 340px);
-        border: 1px solid #3f3f46;
-        border-radius: 8px;
+        width: 340px;
+        border-radius: 12px;
         background: #27272a;
         padding: 24px;
     }
