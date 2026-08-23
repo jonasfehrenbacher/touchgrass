@@ -1,6 +1,6 @@
 <script lang="ts">
     import { onDestroy } from "svelte";
-    import { presentWindow } from "../../desktop/presentWindow";
+    import { WindowPresenter } from "../../desktop/WindowPresenter";
     import { SetupInputParser } from "../../modules/workday/SetupInputParser";
 
     export let startTime = "";
@@ -81,7 +81,7 @@
 </script>
 
 <main class="setup" data-tauri-drag-region="deep">
-    <form class="setup__panel" use:presentWindow={{ mode: "panel", position, alwaysOnTop }} aria-labelledby="setup-title" onsubmit={(event) => {
+    <form class="setup__panel" use:WindowPresenter.present={{ mode: "panel", position, alwaysOnTop }} aria-labelledby="setup-title" onsubmit={(event) => {
         event.preventDefault();
         startWorkday();
     }}>

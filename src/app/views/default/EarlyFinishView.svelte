@@ -2,7 +2,7 @@
     // Early-finish popup: shown when the user clicks the timer pill before the
     // workday has ended. Distinct from EndOfDayView in width, eyebrow color,
     // description line, and button labels.
-    import { presentWindow } from "../../desktop/presentWindow";
+    import { WindowPresenter } from "../../desktop/WindowPresenter";
 
     export let message = "";
     export let position = "center";
@@ -12,7 +12,7 @@
 </script>
 
 <div class="early-finish" role="dialog" aria-modal="true" aria-labelledby="early-finish-title" data-tauri-drag-region="deep">
-    <section class="early-finish__panel" use:presentWindow={{ mode: "panel", position, alwaysOnTop }}>
+    <section class="early-finish__panel" use:WindowPresenter.present={{ mode: "panel", position, alwaysOnTop }}>
         <p class="early-finish__eyebrow">Workday</p>
         <h2 id="early-finish-title" class="early-finish__title">{message}</h2>
         <p class="early-finish__description">You still have time left. Do you want to leave early?</p>

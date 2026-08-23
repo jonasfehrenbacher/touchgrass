@@ -2,7 +2,7 @@
     import { getCurrentWindow } from "@tauri-apps/api/window";
     import { onDestroy, onMount } from "svelte";
     import { ConfigLoader, type AppConfig } from "./config";
-    import { triggerEndOfDayEffects } from "./desktop/endOfDay";
+    import { EndOfDayEffects } from "./desktop/EndOfDayEffects";
     import {
         LocalStorageWorkdayPersistence,
         TauriStoreWorkdayPersistence,
@@ -57,7 +57,7 @@
         if (endOfDayStatuses.includes(status)) {
             if (!endOfDayNotified) {
                 endOfDayNotified = true;
-                void triggerEndOfDayEffects(loadedConfig);
+                void EndOfDayEffects.trigger(loadedConfig);
             }
         } else if (status === "setup") {
             endOfDayNotified = false;

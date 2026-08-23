@@ -2,7 +2,7 @@
     // Generic timer overlay: a corner-placed pill sized exactly to its content.
     // Concrete states (running / overtime) wrap this and supply their own colors,
     // window chrome, and styling variant.
-    import { presentWindow } from "../../desktop/presentWindow";
+    import { WindowPresenter } from "../../desktop/WindowPresenter";
 
     export let displayValue = "";
     export let textColor = "";
@@ -16,7 +16,7 @@
 <main
     class="timer"
     class:timer--compact={compact}
-    use:presentWindow={{ mode: "overlay", position: overlayPosition, alwaysOnTop }}
+    use:WindowPresenter.present={{ mode: "overlay", position: overlayPosition, alwaysOnTop }}
     data-tauri-drag-region="deep"
 >
     {#if onClick}
