@@ -10,6 +10,7 @@
     export let overlayPosition = "bottom-left";
     export let alwaysOnTop = true;
     export let compact = false;
+    export let onClick: (() => void) | undefined = undefined;
 </script>
 
 <main
@@ -18,14 +19,27 @@
     use:presentWindow={{ mode: "overlay", position: overlayPosition, alwaysOnTop }}
     data-tauri-drag-region="deep"
 >
-    <output
-        class="timer__pill"
-        style:background-color={backgroundColor}
-        style:color={textColor}
-        aria-live="polite"
-    >
-        {displayValue}
-    </output>
+    {#if onClick}
+        <button
+            type="button"
+            class="timer__pill timer__pill--clickable"
+            style:background-color={backgroundColor}
+            style:color={textColor}
+            title="Click to finish workday."
+            onclick={onClick}
+        >
+            {displayValue}
+        </button>
+    {:else}
+        <output
+            class="timer__pill"
+            style:background-color={backgroundColor}
+            style:color={textColor}
+            aria-live="polite"
+        >
+            {displayValue}
+        </output>
+    {/if}
 </main>
 
 <style>
@@ -62,5 +76,23 @@
     .timer--compact .timer__pill {
         font-size: 0.9rem;
         padding: 5px 12px;
+    }
+
+    .timer__pill--clickable {
+        /* Reset button defaults so it inherits the pill appearance exactly. */
+        appearance: none;
+        font: inherit;
+        letter-spacing: inherit;
+        cursor: pointer;
+        transition: filter 0.15s ease;
+    }
+
+    .timer__pill--clickable:hover {
+        filter: brightness(1.2);
+    }
+
+    .timer__pill--clickable:focus-visible {
+        outline: 2px solid rgba(255, 255, 255, 0.5);
+        outline-offset: 2px;
     }
 </style>

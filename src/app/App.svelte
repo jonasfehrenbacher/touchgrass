@@ -140,6 +140,14 @@
         renderState = session.dismissEndOfDay();
     }
 
+    function requestEndOfDay(): void {
+        if (!session) {
+            return;
+        }
+
+        renderState = session.requestEndOfDay();
+    }
+
     function startTimerUpdates(): void
     {
         function updateTimerState(): void {
@@ -180,6 +188,7 @@
         backgroundColor={renderState.timerBackgroundColor}
         overlayPosition={config.state.overtime.position}
         alwaysOnTop={config.state.overtime.alwaysOnTop}
+        onClick={requestEndOfDay}
     />
 {:else if isTimerScreen && config}
     <RunTimerView
@@ -188,6 +197,7 @@
         backgroundColor={renderState.timerBackgroundColor}
         overlayPosition={config.state.timer.position}
         alwaysOnTop={config.state.timer.alwaysOnTop}
+        onClick={requestEndOfDay}
     />
 {:else}
     <SetupView

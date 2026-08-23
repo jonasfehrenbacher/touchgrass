@@ -8,6 +8,7 @@
     export let backgroundColor = "";
     export let overlayPosition = "bottom-left";
     export let alwaysOnTop = true;
+    export let onClick: (() => void) | undefined = undefined;
 </script>
 
 <TimerView
@@ -16,5 +17,6 @@
     {backgroundColor}
     {overlayPosition}
     {alwaysOnTop}
+    {onClick}
     compact
 />

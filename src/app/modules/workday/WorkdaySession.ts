@@ -7,7 +7,7 @@ import { WorkdayTimer } from "./WorkdayTimer";
 import type { WorkdayPersistence } from "./persistence/WorkdayPersistence";
 
 export type WorkdaySessionStatus = "setup" | "running" | "endOfDayPrompt" | "overtime" | "closed";
-type WorkdaySessionEvent = "restoreActive" | "start" | "closeSetup" | "showEndOfDay" | "enterOvertime" | "dismissEndOfDay" | "finish";
+type WorkdaySessionEvent = "restoreActive" | "start" | "closeSetup" | "showEndOfDay" | "enterOvertime" | "dismissEndOfDay" | "continueRunning" | "finish";
 
 /**
  * Raw values submitted by SetupView.
@@ -43,7 +43,9 @@ const TRANSITIONS: readonly StateTransition<WorkdaySessionStatus, WorkdaySession
     { from: "running", event: "enterOvertime", to: "overtime" },
     { from: "running", event: "finish", to: "setup" },
     { from: "endOfDayPrompt", event: "dismissEndOfDay", to: "overtime" },
+    { from: "endOfDayPrompt", event: "continueRunning", to: "running" },
     { from: "endOfDayPrompt", event: "finish", to: "setup" },
+    { from: "overtime", event: "showEndOfDay", to: "endOfDayPrompt" },
     { from: "overtime", event: "finish", to: "setup" },
 ];
 
@@ -427,10 +429,22 @@ export class WorkdaySession
     }
 
     /**
-     * Closes only the popup; overtime continues running.
+     * Closes the end-of-day popup. If the workday has already ended, resumes in
+     * overtime; otherwise returns to the running countdown (popup was opened early
+     * via a user click).
      */
     dismissEndOfDay(now = new Date()): WorkdaySessionRenderState {
-        this.machine.send("dismissEndOfDay", now);
+        const event = this.ctx.hasWorkdayEnded(now) ? "dismissEndOfDay" : "continueRunning";
+        this.machine.send(event, now);
+        return this.machine.render(now);
+    }
+
+    /**
+     * Opens the end-of-day popup from the timer or overtime overlay. No-op when
+     * the popup is already showing or the session is not in a timer state.
+     */
+    requestEndOfDay(now = new Date()): WorkdaySessionRenderState {
+        this.machine.send("showEndOfDay", now);
         return this.machine.render(now);
     }
 
