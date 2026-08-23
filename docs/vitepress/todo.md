@@ -10,6 +10,7 @@
 - [ ] `P3` `BUILD` | Test on windows
 - [ ] `P3` `UI` | I18N
 - [ ] `P3` `UI` | Instead of `(+1d)` show maybe `(next day)`
+- [ ] `P3` `DOCS` | In getting-started in the release build show also where the targets are, how to install the app and where to configure it in linux
 
 ## Backlog v1.0
 
