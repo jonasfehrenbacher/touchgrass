@@ -67,6 +67,7 @@ export default defineConfig({
                 items: [
                     { text: "Generated App Comparison", link: "/notes/generated-app-comparison" },
                     { text: "Tauri Setup Log", link: "/notes/tauri-setup-log" },
+                    { text: "State Lifecycle & Config Redesign", link: "/notes/state-lifecycle-redesign" },
                 ]
             },
             { 

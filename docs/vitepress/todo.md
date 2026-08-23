@@ -11,6 +11,7 @@
 - [ ] `P3` `UI` | I18N
 - [ ] `P3` `UI` | Instead of `(+1d)` show maybe `(next day)`
 - [ ] `P3` `DOCS` | In getting-started in the release build show also where the targets are, how to install the app and where to configure it in linux
+- [ ] `P3` `STATE` | make it possible to run the end of day state and overtime state at the same time (see [notes/state-lifecycle-redesign](/notes/state-lifecycle-redesign) "Future").
 
 ## Backlog v1.0
 
@@ -19,9 +20,10 @@
 
 ## In work
 
-- [ ] `P2` `CONFIG` | add config position for timer, startup, overtime, end_of_day. Currently. And is there a center option? Add comment to .toml
+- [ ] `P2` `CONFIG` | add config position for timer, startup, overtime, end_of_day. Currently. Add comment to .toml
 - [ ] `P2` `CONFIG` | add config always_on_top for timer, startup, overtime, end_of_day. Currently the flag is ignored.
-- [ ] `P3` `CONFIG` | rename timer, startup, overtime, end_of_day, so it is clear that they are views. Maybe: view.timer, view.startup, view.overtime, view.end_of_day
+- [ ] `P2` `REFACTOR` | State lifecycle & config redesign — see [notes/state-lifecycle-redesign](/notes/state-lifecycle-redesign). Covers: (a) rename config to `state.*` + `system.*` and timer `states` → `tiers`; (b) make overtime its own state (remove `overtime` from `TimerState`); (c) add `start`/`update`/`finish`/`end`/`render` lifecycle to states.
+
 
 ---
 
