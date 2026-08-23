@@ -7,7 +7,6 @@
 
 - [ ] `P3` `BUILD` | Test on windows
 - [ ] `P3` `UI` | I18N
-- [x] `P3` `UI` | Instead of `(+1d)` show maybe `(next day)`
 - [ ] `P3` `DOCS` | In getting-started in the release build show also where the targets are, how to install the app and where to configure it in linux
 - [ ] `P3` `STATE` | make it possible to run the end of day state and overtime state at the same time (see [notes/state-lifecycle-redesign](/notes/state-lifecycle-redesign) "Future").
 
@@ -22,6 +21,7 @@
 
 ::: details Done
 
+- [x] `P3` `UI` | Instead of `(+1d)` show date
 - [x] `P3` `DOCS` | Use green color instead of purple
 - [x] `P3` `DOCS` | Add as background image grass
 - [x] `P2` `REFACTOR` | desktop endOfDay and presentWindow files. 
