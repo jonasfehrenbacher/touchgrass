@@ -1,7 +1,7 @@
 <script lang="ts">
     import { getCurrentWindow } from "@tauri-apps/api/window";
     import { onDestroy, onMount } from "svelte";
-    import { loadConfig, type AppConfig } from "./config";
+    import { ConfigLoader, type AppConfig } from "./config";
     import {
         LocalStorageWorkdayPersistence,
         WorkdaySession,
@@ -15,6 +15,16 @@
 
     const persistence = new LocalStorageWorkdayPersistence();
     const timerScreenStatuses: WorkdaySessionStatus[] = ["running", "endOfDayPrompt", "overtime"];
+
+    // Dev-only helper: run `touchgrass.reset()` in the webview console to clear the
+    // persisted workday and reload. Stripped from production builds.
+    if (import.meta.env.DEV) {
+        (window as unknown as { touchgrass?: unknown }).touchgrass = {
+            reset(): void {
+                Promise.resolve(persistence.clear()).then(() => location.reload());
+            },
+        };
+    }
 
     let config: AppConfig | null = null;
     let session: WorkdaySession | null = null;
@@ -32,7 +42,7 @@
 
     onMount(async () => {
         try {
-            config = await loadConfig();
+            config = await ConfigLoader.load();
             session = new WorkdaySession(config, persistence);
             renderState = await session.restore();
 

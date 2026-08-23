@@ -1,4 +1,7 @@
 <script lang="ts">
+    import { onDestroy } from "svelte";
+    import { SetupInputParser } from "../../modules/workday/SetupInputParser";
+
     export let startTime = "";
     export let duration = "";
     export let error = "";
@@ -6,7 +9,10 @@
     export let onStart: ((input: { startTime: string; duration: string }) => void) | undefined = undefined;
     export let onClose: (() => void) | undefined = undefined;
 
-    let draftStartTime = startTime;
+    type StartMode = "current" | "custom";
+
+    let mode: StartMode = "current";
+    let draftCustomTime = startTime;
     let draftDuration = duration;
 
     // Props arrive asynchronously (config-derived defaults load after mount), so
@@ -17,7 +23,11 @@
 
     $: if (startTime !== lastStartTime) {
         lastStartTime = startTime;
-        draftStartTime = startTime;
+        // Only seed a concrete clock time; "" means "current time" and must not
+        // wipe the custom field the user may switch back to.
+        if (startTime !== "") {
+            draftCustomTime = startTime;
+        }
     }
 
     $: if (duration !== lastDuration) {
@@ -25,8 +35,45 @@
         draftDuration = duration;
     }
 
+    // Live clock so the "current time" end preview stays accurate while the window
+    // sits open. The authoritative start time is captured on submit, not here.
+    let now = new Date();
+    const clock = setInterval(() => (now = new Date()), 1000);
+    onDestroy(() => clearInterval(clock));
+
+    $: endPreview = computeEndPreview(mode, draftCustomTime, draftDuration, now);
+
+    function computeEndPreview(
+        startMode: StartMode,
+        customTime: string,
+        durationText: string,
+        currentTime: Date,
+    ): string {
+        const durationSeconds = SetupInputParser.parseDurationSeconds(durationText);
+        const start = startMode === "current"
+            ? currentTime
+            : SetupInputParser.parseStartTime(customTime, currentTime);
+
+        if (durationSeconds === null || !start) {
+            return "";
+        }
+
+        const end = new Date(start.getTime() + durationSeconds * 1000);
+        const dayOffset = wholeDaysBetween(start, end);
+        const suffix = dayOffset > 0 ? ` (+${dayOffset}d)` : "";
+
+        return `${SetupInputParser.formatClockTime(end)}${suffix}`;
+    }
+
+    function wholeDaysBetween(start: Date, end: Date): number {
+        const startDay = new Date(start.getFullYear(), start.getMonth(), start.getDate()).getTime();
+        const endDay = new Date(end.getFullYear(), end.getMonth(), end.getDate()).getTime();
+
+        return Math.round((endDay - startDay) / 86_400_000);
+    }
+
     function startWorkday(): void {
-        onStart?.({ startTime: draftStartTime, duration: draftDuration });
+        onStart?.({ startTime: mode === "current" ? "" : draftCustomTime, duration: draftDuration });
     }
 </script>
 
@@ -43,10 +90,43 @@
         {/if}
 
         <div class="setup__fields">
-            <label class="setup__field">
+            <div class="setup__field">
                 <span class="setup__label">Start time</span>
-                <input class="setup__input" type="time" bind:value={draftStartTime} required disabled={disabled} />
-            </label>
+                <div class="setup__segment" role="radiogroup" aria-label="Start time">
+                    <button
+                        type="button"
+                        class="setup__segment-option"
+                        class:setup__segment-option--active={mode === "current"}
+                        role="radio"
+                        aria-checked={mode === "current"}
+                        disabled={disabled}
+                        onclick={() => (mode = "current")}
+                    >
+                        Current time
+                    </button>
+                    <button
+                        type="button"
+                        class="setup__segment-option"
+                        class:setup__segment-option--active={mode === "custom"}
+                        role="radio"
+                        aria-checked={mode === "custom"}
+                        disabled={disabled}
+                        onclick={() => (mode = "custom")}
+                    >
+                        Custom
+                    </button>
+                </div>
+                {#if mode === "custom"}
+                    <input
+                        class="setup__input"
+                        type="time"
+                        bind:value={draftCustomTime}
+                        aria-label="Custom start time"
+                        required
+                        disabled={disabled}
+                    />
+                {/if}
+            </div>
 
             <label class="setup__field">
                 <span class="setup__label">Work duration</span>
@@ -60,6 +140,10 @@
                     required
                 />
             </label>
+
+            {#if endPreview}
+                <p class="setup__summary">Session ends at <strong>{endPreview}</strong></p>
+            {/if}
         </div>
 
         <div class="setup__actions">
@@ -130,6 +214,48 @@
         background: #18181b;
         color: #fafafa;
         padding: 10px 12px;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .setup__segment {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 6px;
+        padding: 4px;
+        border: 1px solid #52525b;
+        border-radius: 6px;
+        background: #18181b;
+    }
+
+    .setup__segment-option {
+        border: 1px solid transparent;
+        border-radius: 4px;
+        background: transparent;
+        color: #d1d5db;
+        padding: 8px 10px;
+        font-weight: 600;
+        cursor: pointer;
+    }
+
+    .setup__segment-option--active {
+        border-color: #86efac;
+        background: rgba(134, 239, 172, 0.16);
+        color: #f0fdf4;
+    }
+
+    .setup__segment-option:disabled {
+        cursor: default;
+        opacity: 0.6;
+    }
+
+    .setup__summary {
+        margin: 0;
+        color: #a1a1aa;
+        font-size: 0.9rem;
+    }
+
+    .setup__summary strong {
+        color: #f4f4f5;
         font-variant-numeric: tabular-nums;
     }
 

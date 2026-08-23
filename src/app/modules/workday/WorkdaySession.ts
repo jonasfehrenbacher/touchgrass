@@ -1,6 +1,7 @@
 import { StateMachine, type StateTransition } from "../../../core/state/StateMachine";
 import { Duration } from "../../../core/time/Duration";
 import type { AppConfig } from "../../config";
+import { SetupInputParser } from "./SetupInputParser";
 import { Workday } from "./Workday";
 import { WorkdayTimer, type TimerState } from "./WorkdayTimer";
 import type { WorkdayPersistence } from "./persistence/WorkdayPersistence";
@@ -12,6 +13,9 @@ type WorkdaySessionEvent = "restoreActive" | "start" | "closeSetup" | "showEndOf
  * Raw values submitted by SetupView.
  */
 export interface WorkdayStartInput {
+    /**
+     * Start clock time as "HH:MM", or an empty string to start at the current time.
+     */
     startTime: string;
     duration: string;
 }
@@ -91,7 +95,6 @@ export class WorkdaySession
     }
 
     private readonly state = new StateMachine<WorkdaySessionStatus, WorkdaySessionEvent>("setup", TRANSITIONS);
-    private readonly setupInputParser = new WorkdaySession.SetupInputParser();
     private readonly timerTextFormatter = new WorkdaySession.TimerTextFormatter();
     private workday: Workday | null = null;
     private setupStartTime: string;
@@ -104,8 +107,8 @@ export class WorkdaySession
         private readonly persistence: WorkdayPersistence,
         now = new Date(),
     ) {
-        this.setupStartTime = this.setupInputParser.formatStartTime(now);
-        this.setupDuration = this.setupInputParser.formatDuration(config.workday.defaultDurationSeconds);
+        this.setupStartTime = SetupInputParser.formatClockTime(now);
+        this.setupDuration = SetupInputParser.formatDuration(config.workday.defaultDurationSeconds);
     }
 
     async restore(now = new Date()): Promise<WorkdaySessionRenderState> {
@@ -128,13 +131,22 @@ export class WorkdaySession
         this.setupStartTime = input.startTime;
         this.setupDuration = input.duration;
 
-        const startTime = this.setupInputParser.parseStartTime(input.startTime, now);
-        const durationSeconds = this.setupInputParser.parseDurationSeconds(input.duration);
+        const useCurrentTime = input.startTime.trim() === "";
+        const startTime = useCurrentTime ? now : SetupInputParser.parseStartTime(input.startTime, now);
+        const durationSeconds = SetupInputParser.parseDurationSeconds(input.duration);
 
-        if (!startTime || !durationSeconds) {
-            this.setupError = !startTime
-                ? "Start time must be a valid local time."
-                : "Work duration must be HH:MM or HH:MM:SS and greater than zero.";
+        if (!startTime) {
+            this.setupError = "Start time must be a valid local time.";
+            return this.renderState();
+        }
+
+        if (!useCurrentTime && SetupInputParser.isPastStartTime(startTime, now)) {
+            this.setupError = "Start time cannot be in the past.";
+            return this.renderState();
+        }
+
+        if (!durationSeconds) {
+            this.setupError = "Work duration must be HH:MM or HH:MM:SS and greater than zero.";
             return this.renderState();
         }
 
@@ -181,7 +193,7 @@ export class WorkdaySession
         await this.persistence.clear();
         this.workday = null;
         this.endOfDayShown = false;
-        this.setupStartTime = this.setupInputParser.formatStartTime(now);
+        this.setupStartTime = SetupInputParser.formatClockTime(now);
         this.sendIfAllowed("finish");
 
         return this.renderState();
@@ -234,75 +246,6 @@ export class WorkdaySession
             this.state.send(event);
         }
     }
-
-    /******************************************************************************************************************************
-
-      █████  ██████  ██████  ██  ██  █████   ████  ██   ██  █████   ██  ██  ██████  █████     ██    █████    █████  ██████  █████   
-     ██      ██        ██    ██  ██  ██  ██   ██   ███  ██  ██  ██  ██  ██    ██    ██  ██   ████   ██  ██  ██      ██      ██  ██  
-      ████   █████     ██    ██  ██  █████    ██   ██ █ ██  █████   ██  ██    ██    █████   ██  ██  █████    ████   █████   █████   
-         ██  ██        ██    ██  ██  ██       ██   ██  ███  ██      ██  ██    ██    ██      ██  ██  ██ ██       ██  ██      ██ ██   
-         ██  ██        ██    ██  ██  ██       ██   ██   ██  ██      ██  ██    ██    ██      ██████  ██  ██      ██  ██      ██  ██  
-     ████    ██████    ██     ████   ██      ████  ██   ██  ██       ████     ██    ██      ██  ██  ██  ██  ████    ██████  ██  ██  
-
-    ******************************************************************************************************************************/
-    /**
-     * Interprets raw setup form values. SetupView owns the actual input fields;
-     * this parser only converts their strings into domain values or default text.
-     */
-    private static readonly SetupInputParser = class
-    {
-        parseStartTime(value: string, now: Date): Date | null {
-            const match = /^(\d{2}):(\d{2})$/.exec(value);
-            const hours = match ? Number(match[1]) : 24;
-            const minutes = match ? Number(match[2]) : 60;
-
-            if (hours > 23 || minutes > 59) {
-                return null;
-            }
-
-            const startTime = new Date(now);
-            startTime.setHours(hours, minutes, 0, 0);
-
-            return startTime;
-        }
-
-        parseDurationSeconds(value: string): number | null {
-            const match = /^(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(value.trim());
-
-            if (!match) {
-                return null;
-            }
-
-            const hours = Number(match[1]);
-            const minutes = Number(match[2]);
-            const seconds = match[3] ? Number(match[3]) : 0;
-
-            if (minutes > 59 || seconds > 59) {
-                return null;
-            }
-
-            const totalSeconds = hours * 3600 + minutes * 60 + seconds;
-
-            return totalSeconds > 0 ? totalSeconds : null;
-        }
-
-        formatStartTime(date: Date): string {
-            return `${this.pad(date.getHours())}:${this.pad(date.getMinutes())}`;
-        }
-
-        formatDuration(totalSeconds: number): string {
-            const hours = Math.floor(totalSeconds / 3600);
-            const minutes = Math.floor((totalSeconds % 3600) / 60);
-            const seconds = totalSeconds % 60;
-            const value = `${this.pad(hours)}:${this.pad(minutes)}`;
-
-            return seconds === 0 ? value : `${value}:${this.pad(seconds)}`;
-        }
-
-        private pad(value: number): string {
-            return value.toString().padStart(2, "0");
-        }
-    };
 
     /*************************************************************************************************************************************************
 
