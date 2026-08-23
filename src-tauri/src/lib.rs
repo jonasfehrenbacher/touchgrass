@@ -88,8 +88,15 @@ pub fn run() {
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_store::Builder::new().build())
         .setup(|app| {
+            use tauri::Manager;
             DesktopIntegration::apply(app);
             relax_min_window_size(app);
+            if let (Some(window), Some(icon)) = (
+                app.get_webview_window("main"),
+                app.default_window_icon(),
+            ) {
+                let _ = window.set_icon(icon.clone());
+            }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![get_config])
