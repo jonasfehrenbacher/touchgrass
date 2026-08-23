@@ -5,8 +5,11 @@
  * card, or the timer pill), so the transparent window always hugs what's visible
  * — no dead-zone margin. It also sets the window chrome for the presentation:
  *
- * - `panel`   — setup / end-of-day: centered, in the taskbar, not on top.
- * - `overlay` — timer: corner-placed, always-on-top (configurable), no taskbar.
+ * - `panel`   — setup / end-of-day: centered, in the taskbar.
+ * - `overlay` — timer / overtime: corner-placed, no taskbar.
+ *
+ * Whether the window stays above other windows is per-presentation
+ * (`alwaysOnTop`), so each state can decide independently.
  *
  * Re-fits on any content size change. No-op outside Tauri so plain-browser dev
  * keeps working.
@@ -19,8 +22,8 @@ import {
 } from '@tauri-apps/api/window';
 
 export type WindowPresentation =
-    | { mode: 'panel' }
-    | { mode: 'overlay'; position: string };
+    | { mode: 'panel'; alwaysOnTop: boolean }
+    | { mode: 'overlay'; position: string; alwaysOnTop: boolean };
 
 /** Gap kept between the overlay and the screen edge, in logical pixels. */
 const EDGE_MARGIN = 16;
@@ -30,7 +33,7 @@ function isTauriAvailable(): boolean {
 }
 
 function samePresentation(a: WindowPresentation, b: WindowPresentation): boolean {
-    if (a.mode !== b.mode) {
+    if (a.mode !== b.mode || a.alwaysOnTop !== b.alwaysOnTop) {
         return false;
     }
 
@@ -50,8 +53,8 @@ export function presentWindow(node: HTMLElement, presentation: WindowPresentatio
         if (destroyed) return;
 
         try {
-            // Every state stays above other windows; only taskbar visibility differs.
-            await appWindow.setAlwaysOnTop(true);
+            // Each state decides independently whether it floats above other windows.
+            await appWindow.setAlwaysOnTop(current.alwaysOnTop);
 
             if (destroyed) return;
 

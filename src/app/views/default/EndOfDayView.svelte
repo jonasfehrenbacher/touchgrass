@@ -2,12 +2,13 @@
     import { presentWindow } from "../../desktop/presentWindow";
 
     export let message = "";
+    export let alwaysOnTop = false;
     export let onDismiss: (() => void) | undefined = undefined;
     export let onFinish: (() => void) | undefined = undefined;
 </script>
 
 <div class="end-of-day" role="dialog" aria-modal="true" aria-labelledby="end-of-day-title" data-tauri-drag-region="deep">
-    <section class="end-of-day__panel" use:presentWindow={{ mode: "panel" }}>
+    <section class="end-of-day__panel" use:presentWindow={{ mode: "panel", alwaysOnTop }}>
         <p class="end-of-day__eyebrow">Workday ended</p>
         <h2 id="end-of-day-title" class="end-of-day__title">{message}</h2>
         <div class="end-of-day__actions">

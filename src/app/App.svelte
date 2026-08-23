@@ -11,8 +11,9 @@
         type WorkdayStartInput,
     } from "./modules/workday";
     import EndOfDayView from "./views/default/EndOfDayView.svelte";
+    import OvertimeView from "./views/default/OvertimeView.svelte";
+    import RunTimerView from "./views/default/RunTimerView.svelte";
     import SetupView from "./views/default/SetupView.svelte";
-    import TimerView from "./views/default/TimerView.svelte";
 
     const persistence = new LocalStorageWorkdayPersistence();
     const timerScreenStatuses: WorkdaySessionStatus[] = ["running", "endOfDayPrompt", "overtime"];
@@ -160,16 +161,25 @@
 {#if renderState.endOfDayVisible && config}
     <EndOfDayView
         message={config.state.endOfDay.message}
+        alwaysOnTop={config.state.endOfDay.alwaysOnTop}
         onDismiss={dismissEndOfDay}
         onFinish={finishWorkday}
     />
-{:else if isTimerScreen}
-    <TimerView
+{:else if isTimerScreen && config && renderState.status === "overtime"}
+    <OvertimeView
         displayValue={renderState.timerDisplayValue}
-        overtime={renderState.status === "overtime"}
         textColor={renderState.timerTextColor}
         backgroundColor={renderState.timerBackgroundColor}
-        overlayPosition={config?.state.timer.position}
+        overlayPosition={config.state.timer.position}
+        alwaysOnTop={config.state.overtime.alwaysOnTop}
+    />
+{:else if isTimerScreen && config}
+    <RunTimerView
+        displayValue={renderState.timerDisplayValue}
+        textColor={renderState.timerTextColor}
+        backgroundColor={renderState.timerBackgroundColor}
+        overlayPosition={config.state.timer.position}
+        alwaysOnTop={config.state.timer.alwaysOnTop}
     />
 {:else}
     <SetupView
@@ -177,6 +187,7 @@
         duration={renderState.setupDuration}
         error={renderState.setupError}
         disabled={!session}
+        alwaysOnTop={config?.state.setup.alwaysOnTop ?? false}
         onStart={startWorkday}
         onClose={closeApp}
     />

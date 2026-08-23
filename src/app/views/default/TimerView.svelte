@@ -1,17 +1,21 @@
 <script lang="ts">
+    // Generic timer overlay: a corner-placed pill sized exactly to its content.
+    // Concrete states (running / overtime) wrap this and supply their own colors,
+    // window chrome, and styling variant.
     import { presentWindow } from "../../desktop/presentWindow";
 
     export let displayValue = "";
-    export let overtime = false;
     export let textColor = "";
     export let backgroundColor = "";
     export let overlayPosition = "bottom-left";
+    export let alwaysOnTop = true;
+    export let compact = false;
 </script>
 
 <main
     class="timer"
-    class:timer--overtime={overtime}
-    use:presentWindow={{ mode: "overlay", position: overlayPosition }}
+    class:timer--compact={compact}
+    use:presentWindow={{ mode: "overlay", position: overlayPosition, alwaysOnTop }}
     data-tauri-drag-region="deep"
 >
     <output
@@ -44,7 +48,7 @@
         white-space: nowrap;
     }
 
-    .timer--overtime .timer__pill {
+    .timer--compact .timer__pill {
         font-size: 1.25rem;
     }
 </style>
