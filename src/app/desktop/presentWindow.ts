@@ -44,11 +44,17 @@ export function presentWindow(node: HTMLElement, presentation: WindowPresentatio
 
     const appWindow = getCurrentWindow();
     let current = presentation;
+    let destroyed = false;
 
     async function applyChrome(): Promise<void> {
+        if (destroyed) return;
+
         try {
             // Every state stays above other windows; only taskbar visibility differs.
             await appWindow.setAlwaysOnTop(true);
+
+            if (destroyed) return;
+
             await appWindow.setSkipTaskbar(current.mode === 'overlay');
         } catch (error) {
             console.warn('[touchgrass] failed to apply window chrome:', error);
@@ -56,6 +62,8 @@ export function presentWindow(node: HTMLElement, presentation: WindowPresentatio
     }
 
     async function applySizeAndPlace(): Promise<void> {
+        if (destroyed) return;
+
         const rect = node.getBoundingClientRect();
 
         if (rect.width < 1 || rect.height < 1) {
@@ -67,7 +75,11 @@ export function presentWindow(node: HTMLElement, presentation: WindowPresentatio
         console.info(`[touchgrass] fit window (${current.mode}) to ${width}x${height}`);
 
         try {
+            if (destroyed) return;
+
             await appWindow.setSize(new LogicalSize(width, height));
+
+            if (destroyed) return;
 
             if (current.mode === 'panel') {
                 await appWindow.center();
@@ -142,6 +154,7 @@ export function presentWindow(node: HTMLElement, presentation: WindowPresentatio
             void applySizeAndPlace();
         },
         destroy(): void {
+            destroyed = true;
             observer.disconnect();
         },
     };
