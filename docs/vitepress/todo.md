@@ -19,7 +19,6 @@
 
 ## In work
 
-- [ ] `P1` `BUG` | make timer pill in timer and overtime state clickable, so that it opens the end of day popup. This allows to finish workday earlier and allows to leave the overtime state which is currently not possible. Discoverability feature: Add a hover effect, show cursor pointer and add a tooltip ("Click to finish workday.").
 - [ ] `P1` `BUG` | rename end of day
 - [ ] `P2` `REFACTOR` | desktop endOfDay and presentWindow files. 
 
@@ -27,6 +26,7 @@
 
 ::: details Done
 
+- [x] `P1` `BUG` | make timer pill in timer and overtime state clickable, so that it opens the end of day popup. This allows to finish workday earlier and allows to leave the overtime state which is currently not possible. Discoverability feature: Add a hover effect, show cursor pointer and add a tooltip ("Click to finish workday.").
 - [x] `P3` `UI` | Improve timer__pill styling
 - [x] `P1` `FEATURE` | add tauri storage (localStorage is still used as alternative)
 - [x] `P2` `CONFIG` | overtime should have its own background color

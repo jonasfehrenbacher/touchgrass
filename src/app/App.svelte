@@ -12,6 +12,7 @@
         type WorkdaySessionStatus,
         type WorkdayStartInput,
     } from "./modules/workday";
+    import EarlyFinishView from "./views/default/EarlyFinishView.svelte";
     import EndOfDayView from "./views/default/EndOfDayView.svelte";
     import OvertimeView from "./views/default/OvertimeView.svelte";
     import RunTimerView from "./views/default/RunTimerView.svelte";
@@ -173,7 +174,15 @@
     }
 </script>
 
-{#if renderState.endOfDayVisible && config}
+{#if renderState.endOfDayVisible && renderState.endOfDayIsEarly && config}
+    <EarlyFinishView
+        message={config.state.endOfDay.message}
+        position={config.state.endOfDay.position}
+        alwaysOnTop={config.state.endOfDay.alwaysOnTop}
+        onContinue={dismissEndOfDay}
+        onFinish={finishWorkday}
+    />
+{:else if renderState.endOfDayVisible && config}
     <EndOfDayView
         message={config.state.endOfDay.message}
         position={config.state.endOfDay.position}

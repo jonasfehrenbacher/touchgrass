@@ -33,6 +33,7 @@ export interface WorkdaySessionRenderState {
     timerTextColor: string;
     timerBackgroundColor: string;
     endOfDayVisible: boolean;
+    endOfDayIsEarly: boolean;
 }
 
 const TRANSITIONS: readonly StateTransition<WorkdaySessionStatus, WorkdaySessionEvent>[] = [
@@ -113,6 +114,7 @@ class SessionContext {
     setupDuration: string;
     setupError = "";
     endOfDayShown = false;
+    endOfDayIsEarly = false;
     private readonly formatter = new TimerTextFormatter();
 
     constructor(
@@ -143,6 +145,7 @@ class SessionContext {
             timerTextColor: "",
             timerBackgroundColor: this.config.state.timer.backgroundColor,
             endOfDayVisible: false,
+            endOfDayIsEarly: false,
         };
     }
 
@@ -273,12 +276,17 @@ class RunningState extends BaseWorkdayState {
 class EndOfDayState extends BaseWorkdayState {
     readonly status = "endOfDayPrompt" as const;
 
-    start(_now: Date): void {
+    start(now: Date): void {
         this.ctx.endOfDayShown = true;
+        this.ctx.endOfDayIsEarly = !this.ctx.hasWorkdayEnded(now);
     }
 
     render(now: Date): WorkdaySessionRenderState {
-        return { ...this.ctx.countdownRender(this.status, now), endOfDayVisible: true };
+        return {
+            ...this.ctx.countdownRender(this.status, now),
+            endOfDayVisible: true,
+            endOfDayIsEarly: this.ctx.endOfDayIsEarly,
+        };
     }
 }
 
@@ -338,6 +346,7 @@ export class WorkdaySession
             timerTextColor: "",
             timerBackgroundColor: "",
             endOfDayVisible: false,
+            endOfDayIsEarly: false,
         };
     }
 
