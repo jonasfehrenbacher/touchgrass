@@ -6,6 +6,7 @@
   "permissions": [
     "core:default",
     "notification:default",
+    "store:default",
     "core:window:allow-close",
     "core:window:allow-set-decorations",
     "core:window:allow-set-size",

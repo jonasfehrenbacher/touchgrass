@@ -86,6 +86,7 @@ pub fn run() {
             None,
         ))
         .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_store::Builder::new().build())
         .setup(|app| {
             DesktopIntegration::apply(app);
             relax_min_window_size(app);

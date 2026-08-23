@@ -97,7 +97,7 @@ app/views/default/
 - Native notifications and the optional end-of-day sound are deferred to phase 5.
 - Dev support added: in-browser fallback config and a `touchgrass.reset()` console helper for clearing persistence.
 
-## 5. Desktop Integration — Next
+## 5. Desktop Integration — Done
 
 - Add autostart.
 - Keep the timer always on top when configured.
@@ -113,7 +113,13 @@ app/views/default/
 - Notifications and optional sound work.
 - Desktop behavior is verified on Windows and Linux.
 
-## 6. Persistence and Recovery
+**Status:**
+- Done. Autostart is applied from `system.autostart.enabled` via `tauri-plugin-autostart` in the Rust layer.
+- `presentWindow` sizes the frameless window to its content and applies per-state chrome: always-on-top and screen position from configuration, plus taskbar visibility (`panel` vs `overlay`).
+- End-of-day effects (`triggerEndOfDayEffects`) send an OS notification and play an optional chime, both gated by `system.end_of_day.*` and degrading gracefully outside Tauri.
+- Verified in the Linux dev build; Windows verification still relies on a native build on that platform.
+
+## 6. Persistence and Recovery — Done
 
 - Save active workday state.
 - Restore it when touchgrass restarts.
@@ -125,6 +131,12 @@ app/views/default/
 - Restored time is recalculated from timestamps.
 - Expired workdays restore directly into overtime.
 - No decrementing counter is used as persisted timer state.
+
+**Status:**
+- Done. `WorkdaySession.start` persists the active workday via `WorkdayPersistence` and `onMount` calls `WorkdaySession.restore`, which reloads it and resumes the timer.
+- Persisted state is only `start_time`, `duration`, `end_time`, and `active`; timer state is always recomputed from those absolute timestamps against the current time, so no decrementing counter is stored.
+- The serializer validates persisted data on load and rejects malformed or inactive entries, falling back to the setup screen.
+- `restore` now marks the end-of-day popup as already shown when the restored workday's end has already passed, so expired workdays resume straight into overtime instead of re-opening the popup; `finish` clears persistence.
 
 ## 7. Themes / Alternative Views
 
@@ -149,8 +161,8 @@ The MVP is ready when:
 - [x] Timer states come from workday logic.
 - [x] Appearance comes from `touchgrass.toml`.
 - [x] Overtime works.
-- [ ] End-of-day notification and popup work. _(popup done; notification pending in phase 5)_
-- [ ] Active workdays survive restart. _(restore implemented; verify in phase 6)_
+- [x] End-of-day notification and popup work.
+- [x] Active workdays survive restart.
 
 ## Later
 

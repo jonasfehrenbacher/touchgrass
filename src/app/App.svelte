@@ -5,7 +5,9 @@
     import { triggerEndOfDayEffects } from "./desktop/endOfDay";
     import {
         LocalStorageWorkdayPersistence,
+        TauriStoreWorkdayPersistence,
         WorkdaySession,
+        type WorkdayPersistence,
         type WorkdaySessionRenderState,
         type WorkdaySessionStatus,
         type WorkdayStartInput,
@@ -15,7 +17,12 @@
     import RunTimerView from "./views/default/RunTimerView.svelte";
     import SetupView from "./views/default/SetupView.svelte";
 
-    const persistence = new LocalStorageWorkdayPersistence();
+    // The Tauri Store persists to the OS app-data directory and survives restarts;
+    // plain-browser dev has no backend, so it falls back to webview localStorage.
+    const isTauriAvailable = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+    const persistence: WorkdayPersistence = isTauriAvailable
+        ? new TauriStoreWorkdayPersistence()
+        : new LocalStorageWorkdayPersistence();
     const timerScreenStatuses: WorkdaySessionStatus[] = ["running", "endOfDayPrompt", "overtime"];
 
     // Dev-only helper: run `touchgrass.reset()` in the webview console to clear the

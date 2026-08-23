@@ -18,6 +18,7 @@
   "dependencies": {
     "@tauri-apps/api": "^2.0.0",
     "@tauri-apps/plugin-notification": "^2.3.3",
+    "@tauri-apps/plugin-store": "^2.4.4",
     "svelte": "^5.0.0"
   },
   "devDependencies": {

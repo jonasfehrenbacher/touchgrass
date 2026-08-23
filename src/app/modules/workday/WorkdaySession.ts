@@ -371,6 +371,14 @@ export class WorkdaySession
         }
 
         this.ctx.workday = restoredWorkday;
+
+        // A workday whose end already passed while the app was closed resumes
+        // straight into overtime. The end-of-day popup belongs to the live
+        // zero-crossing, not to recovery, so treat it as already shown.
+        if (this.ctx.hasWorkdayEnded(now)) {
+            this.ctx.endOfDayShown = true;
+        }
+
         this.machine.send("restoreActive", now);
 
         return this.tick(now);
