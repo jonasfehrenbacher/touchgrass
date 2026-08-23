@@ -7,13 +7,6 @@ import { Duration } from "../../../core/time/Duration";
 import { Workday } from "./Workday";
 
 /**
- * Countdown color tier while the timer counts down. Overtime is a separate
- * session state, not a timer tier: reaching zero is the timer's terminal
- * condition, not a state it keeps living in.
- */
-export type TimerState = "working" | "ending";
-
-/**
  * Calculates remaining time, overtime, and semantic timer state for a workday.
  */
 export class WorkdayTimer {
@@ -59,26 +52,20 @@ export class WorkdayTimer {
     }
 
     /**
-     * Returns the countdown color tier for the current timestamp. Only
-     * meaningful while counting down; callers gate on {@link hasEnded} first.
+     * Returns the countdown color tier for the current timestamp: the tier with
+     * the highest `minRemainingRatio` the remaining ratio still clears. If none
+     * match, the lowest-threshold tier is used. Only meaningful while counting
+     * down; callers gate on {@link hasEnded} first.
      */
-    getTimerState(currentTime = new Date()): TimerState {
+    getTimerTier(currentTime = new Date()): TimerTierConfig {
         const remainingRatio = this.getRemainingRatio(currentTime);
-        const tiers: Array<[TimerState, TimerTierConfig]> = [
-            ["working", this.timerConfig.tiers.working],
-            ["ending", this.timerConfig.tiers.ending],
-        ];
-        const matchingTier = tiers
-            .filter(([, tier]) => {
-                const minRemainingRatio = tier.minRemainingRatio ?? 0;
+        const byThresholdDesc = [...this.timerConfig.tiers].sort(
+            (left, right) => (right.minRemainingRatio ?? 0) - (left.minRemainingRatio ?? 0),
+        );
+        const matchingTier = byThresholdDesc.find(
+            (tier) => remainingRatio >= (tier.minRemainingRatio ?? 0),
+        );
 
-                return remainingRatio >= minRemainingRatio;
-            })
-            .sort(
-                ([, leftTier], [, rightTier]) =>
-                    (rightTier.minRemainingRatio ?? 0) - (leftTier.minRemainingRatio ?? 0),
-            )[0];
-
-        return matchingTier?.[0] ?? "ending";
+        return matchingTier ?? byThresholdDesc[byThresholdDesc.length - 1];
     }
 }

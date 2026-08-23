@@ -155,12 +155,12 @@ class SessionContext {
         }
 
         const timer = this.timer();
-        const tier = timer.getTimerState(now);
+        const tier = timer.getTimerTier(now);
 
         return {
             ...base,
             timerDisplayValue: this.formatter.format(timer.getRemainingTime(now), this.showSeconds, false, false),
-            timerTextColor: this.config.state.timer.tiers[tier].textColor,
+            timerTextColor: tier.textColor,
         };
     }
 

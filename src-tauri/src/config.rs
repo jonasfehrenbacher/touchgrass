@@ -122,8 +122,8 @@ pub struct TimerStateConfig {
     pub show_seconds: bool,
     /// Timer background color as `#rrggbb`.
     pub background_color: String,
-    /// Countdown color tiers.
-    pub tiers: TimerTiersConfig,
+    /// Countdown color tiers, ordered as authored but selected by ratio.
+    pub tiers: Vec<TimerTierConfig>,
 }
 
 impl Default for TimerStateConfig {
@@ -133,32 +133,16 @@ impl Default for TimerStateConfig {
             always_on_top: Defaults::TIMER_ALWAYS_ON_TOP,
             show_seconds: Defaults::TIMER_SHOW_SECONDS,
             background_color: Defaults::TIMER_BACKGROUND_COLOR.to_string(),
-            tiers: TimerTiersConfig::default(),
-        }
-    }
-}
-
-#[derive(Debug, Deserialize, Serialize)]
-#[serde(default, rename_all(serialize = "camelCase"))]
-/// Countdown color tiers, selected by remaining-time ratio while counting down.
-pub struct TimerTiersConfig {
-    /// Tier used during the normal working phase.
-    pub working: TimerTierConfig,
-    /// Tier used as the workday nears its end.
-    pub ending: TimerTierConfig,
-}
-
-impl Default for TimerTiersConfig {
-    fn default() -> Self {
-        Self {
-            working: TimerTierConfig {
-                min_remaining_ratio: Defaults::WORKING_MIN_REMAINING_RATIO,
-                text_color: Defaults::WORKING_TEXT_COLOR.to_string(),
-            },
-            ending: TimerTierConfig {
-                min_remaining_ratio: Defaults::ENDING_MIN_REMAINING_RATIO,
-                text_color: Defaults::ENDING_TEXT_COLOR.to_string(),
-            },
+            tiers: vec![
+                TimerTierConfig {
+                    min_remaining_ratio: Defaults::WORKING_MIN_REMAINING_RATIO,
+                    text_color: Defaults::WORKING_TEXT_COLOR.to_string(),
+                },
+                TimerTierConfig {
+                    min_remaining_ratio: Defaults::ENDING_MIN_REMAINING_RATIO,
+                    text_color: Defaults::ENDING_TEXT_COLOR.to_string(),
+                },
+            ],
         }
     }
 }
@@ -351,8 +335,16 @@ impl ConfigLoader {
 
     fn validate_timer(config: &TimerStateConfig) -> Result<(), String> {
         Self::validate_hex_color("state.timer.background_color", &config.background_color)?;
-        Self::validate_tier("state.timer.tiers.working", &config.tiers.working)?;
-        Self::validate_tier("state.timer.tiers.ending", &config.tiers.ending)
+
+        if config.tiers.is_empty() {
+            return Err("state.timer.tiers must define at least one tier.".to_string());
+        }
+
+        for (index, tier) in config.tiers.iter().enumerate() {
+            Self::validate_tier(&format!("state.timer.tiers[{index}]"), tier)?;
+        }
+
+        Ok(())
     }
 
     fn validate_tier(path: &str, config: &TimerTierConfig) -> Result<(), String> {

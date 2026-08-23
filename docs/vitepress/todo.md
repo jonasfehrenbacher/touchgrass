@@ -20,15 +20,16 @@
 
 ## In work
 
-- [ ] `P2` `CONFIG` | add config position for timer, startup, overtime, end_of_day. Currently. Add comment to .toml
+
 
 ---
 
 ::: details Done
 
-- [x] `P1` `BUG` | Close button in setup state must terminate the app.
-- [x] `P2` `UI` | Default display overtime in bottom-left
 - [x] `P2` `REFACTOR` | State lifecycle & config redesign — see [notes/state-lifecycle-redesign](/notes/state-lifecycle-redesign). Covers: (a) rename config to `state.*` + `system.*` and timer `states` → `tiers`; (b) make overtime its own state (remove `overtime` from `TimerState`); (c) add `start`/`update`/`finish`/`end`/`render` lifecycle to states.
 - [x] `P2` `CONFIG` | add config always_on_top for timer, startup, overtime, end_of_day. Currently the flag is ignored.
+- [x] `P2` `CONFIG` | add config position for timer, startup, overtime, end_of_day. Currently. Add comment to .toml
+- [x] `P1` `BUG` | Close button in setup state must terminate the app.
+- [x] `P2` `UI` | Default display overtime in bottom-left
 
 :::

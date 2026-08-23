@@ -23,12 +23,7 @@ export interface TimerStateConfig {
     alwaysOnTop: boolean;
     showSeconds: boolean;
     backgroundColor: string;
-    tiers: TimerTiersConfig;
-}
-
-export interface TimerTiersConfig {
-    working: TimerTierConfig;
-    ending: TimerTierConfig;
+    tiers: TimerTierConfig[];
 }
 
 export interface TimerTierConfig {
@@ -81,10 +76,10 @@ export class ConfigLoader {
                 alwaysOnTop: true,
                 showSeconds: true,
                 backgroundColor: '#000000',
-                tiers: {
-                    working: { minRemainingRatio: 0.5, textColor: '#00c853' },
-                    ending: { minRemainingRatio: 0.0, textColor: '#ff9800' },
-                },
+                tiers: [
+                    { minRemainingRatio: 0.5, textColor: '#00c853' },
+                    { minRemainingRatio: 0.0, textColor: '#ff9800' },
+                ],
             },
             overtime: { countUp: true, textColor: '#f44336', position: 'bottom-left', alwaysOnTop: true },
             endOfDay: { showPopup: true, message: 'Touch grass.', position: 'center', alwaysOnTop: true },
