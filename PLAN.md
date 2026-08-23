@@ -66,9 +66,9 @@ core/time/
 
 **Status:**
 - Done in the workday module.
-- The default views still need to consume this module in phase 4.
+- Consumed by the default views in phase 4.
 
-## 4. Default Views
+## 4. Default Views — Done
 
 Implement:
 
@@ -90,7 +90,14 @@ app/views/default/
 - The timer view reflects workday state without owning timer logic.
 - The end-of-day view appears when the workday ends.
 
-## 5. Desktop Integration
+**Status:**
+- Done. All three default views are implemented and wired to `WorkdaySession`.
+- Setup defaults to the current time (captured on submit) and offers an optional custom future start time, with strict `HH:MM(:SS)` duration validation and a live "session ends at" preview.
+- The timer view ticks from session state and enters overtime; the end-of-day popup appears on the overtime transition.
+- Native notifications and the optional end-of-day sound are deferred to phase 5.
+- Dev support added: in-browser fallback config and a `touchgrass.reset()` console helper for clearing persistence.
+
+## 5. Desktop Integration — Next
 
 - Add autostart.
 - Keep the timer always on top when configured.
@@ -137,13 +144,13 @@ The MVP is ready when:
 - [ ] Windows works.
 - [ ] Linux works.
 - [ ] Autostart works.
-- [ ] Setup defaults to current time and 8 hours.
-- [ ] Countdown overlay works.
-- [ ] Timer states come from workday logic.
-- [ ] Appearance comes from `touchgrass.toml`.
-- [ ] Overtime works.
-- [ ] End-of-day notification and popup work.
-- [ ] Active workdays survive restart.
+- [x] Setup defaults to current time and 8 hours.
+- [x] Countdown overlay works.
+- [x] Timer states come from workday logic.
+- [x] Appearance comes from `touchgrass.toml`.
+- [x] Overtime works.
+- [ ] End-of-day notification and popup work. _(popup done; notification pending in phase 5)_
+- [ ] Active workdays survive restart. _(restore implemented; verify in phase 6)_
 
 ## Later
 
