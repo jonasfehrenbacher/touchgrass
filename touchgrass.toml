@@ -32,6 +32,7 @@ text_color = "#ff9800"
 [state.overtime]
 count_up = true
 text_color = "#f44336"
+background_color = "#000000"
 position = "bottom-left"
 always_on_top = true
 

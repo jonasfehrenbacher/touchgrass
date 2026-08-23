@@ -42,6 +42,7 @@ impl Defaults {
     const ENDING_TEXT_COLOR: &'static str = "#ff9800";
     const OVERTIME_COUNT_UP: bool = true;
     const OVERTIME_TEXT_COLOR: &'static str = "#f44336";
+    const OVERTIME_BACKGROUND_COLOR: &'static str = "#000000";
     const OVERTIME_POSITION: &'static str = "bottom-left";
     const OVERTIME_ALWAYS_ON_TOP: bool = true;
     const END_OF_DAY_SHOW_POPUP: bool = true;
@@ -174,6 +175,8 @@ pub struct OvertimeStateConfig {
     pub count_up: bool,
     /// Overtime text color as `#rrggbb`.
     pub text_color: String,
+    /// Overtime background color as `#rrggbb`.
+    pub background_color: String,
     /// Where the overtime window is placed on screen.
     pub position: String,
     /// Whether the overtime window should stay above normal windows.
@@ -185,6 +188,7 @@ impl Default for OvertimeStateConfig {
         Self {
             count_up: Defaults::OVERTIME_COUNT_UP,
             text_color: Defaults::OVERTIME_TEXT_COLOR.to_string(),
+            background_color: Defaults::OVERTIME_BACKGROUND_COLOR.to_string(),
             position: Defaults::OVERTIME_POSITION.to_string(),
             always_on_top: Defaults::OVERTIME_ALWAYS_ON_TOP,
         }
@@ -353,7 +357,8 @@ impl ConfigLoader {
     }
 
     fn validate_overtime(config: &OvertimeStateConfig) -> Result<(), String> {
-        Self::validate_hex_color("state.overtime.text_color", &config.text_color)
+        Self::validate_hex_color("state.overtime.text_color", &config.text_color)?;
+        Self::validate_hex_color("state.overtime.background_color", &config.background_color)
     }
 
     fn validate_ratio(path: &str, ratio: Option<f64>) -> Result<(), String> {

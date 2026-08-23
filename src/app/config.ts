@@ -34,6 +34,7 @@ export interface TimerTierConfig {
 export interface OvertimeStateConfig {
     countUp: boolean;
     textColor: string;
+    backgroundColor: string;
     position: string;
     alwaysOnTop: boolean;
 }
@@ -81,7 +82,7 @@ export class ConfigLoader {
                     { minRemainingRatio: 0.0, textColor: '#ff9800' },
                 ],
             },
-            overtime: { countUp: true, textColor: '#f44336', position: 'bottom-left', alwaysOnTop: true },
+            overtime: { countUp: true, textColor: '#f44336', backgroundColor: '#000000', position: 'bottom-left', alwaysOnTop: true },
             endOfDay: { showPopup: true, message: 'Touch grass.', position: 'center', alwaysOnTop: true },
         },
         system: {

@@ -182,6 +182,7 @@ class SessionContext {
             ...base,
             timerDisplayValue: this.formatter.format(duration, this.showSeconds, countUp, true),
             timerTextColor: this.config.state.overtime.textColor,
+            timerBackgroundColor: this.config.state.overtime.backgroundColor,
         };
     }
 
