@@ -6,7 +6,7 @@
     export let timerState: TimerState = "working";
     export let textColor = "";
     export let backgroundColor = "";
-    export let overlayPosition = "top-left";
+    export let overlayPosition = "bottom-left";
 </script>
 
 <main

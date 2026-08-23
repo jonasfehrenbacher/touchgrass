@@ -58,7 +58,7 @@ export class ConfigLoader {
     private static readonly DEV_FALLBACK_CONFIG: AppConfig = {
         workday: { defaultDurationSeconds: 28800 },
         timer: {
-            position: 'top-left',
+            position: 'bottom-left',
             alwaysOnTop: true,
             showSeconds: true,
             backgroundColor: '#000000',

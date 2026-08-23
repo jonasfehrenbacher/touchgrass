@@ -74,7 +74,7 @@ Example:
 default_duration_seconds = 28800
 
 [timer]
-position = "top-left"
+position = "bottom-left"
 always_on_top = true
 show_seconds = true
 background_color = "#000000"
@@ -214,7 +214,7 @@ It should be:
 - positioned from configuration,
 - small and unobtrusive.
 
-Default position: `top-left`.
+Default position: `bottom-left`.
 ### Android later
 Android must not be forced to imitate desktop window behavior.
 

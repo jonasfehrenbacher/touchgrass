@@ -121,7 +121,7 @@ export function presentWindow(node: HTMLElement, presentation: WindowPresentatio
             center: [centerX, centerY],
         };
 
-        const [x, y] = targets[position] ?? targets['top-left'];
+        const [x, y] = targets[position] ?? targets['bottom-left'];
 
         await appWindow.setPosition(new PhysicalPosition(x, y));
     }

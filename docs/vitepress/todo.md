@@ -18,7 +18,6 @@
 
 ## In work
 
-- [ ] `P1` `UI` | Close button in setup state must terminate the app.
 - [ ] `P2` `UI` | Default display overtime in left-bottom
 - [ ] `P2` `CONFIG` | add config position for timer, startup, overtime, end_of_day. Currently. And is there a center option? Add comment to .toml
 - [ ] `P2` `CONFIG` | add config always_on_top for timer, startup, overtime, end_of_day. Currently the flag is ignored.
@@ -28,6 +27,6 @@
 
 ::: details Done
 
-- ...
+- [x] `P1` `BUG` | Close button in setup state must terminate the app.
 
 :::

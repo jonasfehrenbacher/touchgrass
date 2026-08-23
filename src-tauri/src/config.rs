@@ -25,7 +25,7 @@ struct Defaults;
 
 impl Defaults {
     const WORKDAY_DURATION_SECONDS: i64 = 28800;
-    const TIMER_POSITION: &'static str = "top-left";
+    const TIMER_POSITION: &'static str = "bottom-left";
     const TIMER_ALWAYS_ON_TOP: bool = true;
     const TIMER_SHOW_SECONDS: bool = true;
     const TIMER_BACKGROUND_COLOR: &'static str = "#000000";

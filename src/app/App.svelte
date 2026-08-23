@@ -164,7 +164,7 @@
         timerState={renderState.timerState}
         textColor={renderState.timerTextColor}
         backgroundColor={renderState.timerBackgroundColor}
-        overlayPosition={config?.timer.position ?? "top-left"}
+        overlayPosition={config?.timer.position}
     />
 {:else}
     <SetupView
