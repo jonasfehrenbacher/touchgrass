@@ -2,6 +2,7 @@
     import { getCurrentWindow } from "@tauri-apps/api/window";
     import { onDestroy, onMount } from "svelte";
     import { ConfigLoader, type AppConfig } from "./config";
+    import { triggerEndOfDayEffects } from "./desktop/endOfDay";
     import {
         LocalStorageWorkdayPersistence,
         WorkdaySession,
@@ -26,13 +27,33 @@
         };
     }
 
+    const endOfDayStatuses: WorkdaySessionStatus[] = ["endOfDayPrompt", "overtime"];
+
     let config: AppConfig | null = null;
     let session: WorkdaySession | null = null;
     let renderState: WorkdaySessionRenderState = WorkdaySession.initialRenderState();
     let timerInterval: number | null = null;
+    let endOfDayNotified = false;
 
     // Svelte reruns this reactive statement whenever renderState.status changes.
     $: isTimerScreen = timerScreenStatuses.includes(renderState.status);
+
+    // Fire the native end-of-day effects once, the first time the session reaches
+    // an end-of-day state, and re-arm when it returns to setup.
+    $: if (config) {
+        handleEndOfDayEffects(renderState.status, config);
+    }
+
+    function handleEndOfDayEffects(status: WorkdaySessionStatus, loadedConfig: AppConfig): void {
+        if (endOfDayStatuses.includes(status)) {
+            if (!endOfDayNotified) {
+                endOfDayNotified = true;
+                void triggerEndOfDayEffects(loadedConfig);
+            }
+        } else if (status === "setup") {
+            endOfDayNotified = false;
+        }
+    }
 
     // Reactive vars like isTimerScreen only recompute after the current sync block,
     // so async handlers must check the freshly returned status directly.
