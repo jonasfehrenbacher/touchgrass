@@ -1,0 +1,40 @@
+:root {
+    --vp-c-brand-1: #2ea44f;
+    --vp-c-brand-2: #22863a;
+    --vp-c-brand-3: #3fb462;
+    --vp-c-brand-soft: rgba(46, 164, 79, 0.14);
+
+    --vp-c-bg: rgba(255, 255, 255, 0.94);
+    --vp-c-bg-alt: rgba(246, 248, 250, 0.94);
+    --vp-c-bg-elv: rgba(255, 255, 255, 0.96);
+    --vp-c-bg-soft: rgba(242, 242, 242, 0.94);
+}
+
+.dark {
+    --vp-c-brand-1: #4ade80;
+    --vp-c-brand-2: #3fb462;
+    --vp-c-brand-3: #22c55e;
+    --vp-c-brand-soft: rgba(74, 222, 128, 0.14);
+
+    --vp-c-bg: rgba(27, 27, 31, 0.94);
+    --vp-c-bg-alt: rgba(22, 22, 26, 0.94);
+    --vp-c-bg-elv: rgba(33, 33, 37, 0.96);
+    --vp-c-bg-soft: rgba(38, 38, 40, 0.94);
+}
+
+body:has(.VPHome) {
+    background-image: url('/images/grass-background.png');
+    background-attachment: fixed;
+    background-size: cover;
+    background-position: center;
+}
+
+body:has(.VPHome)::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.9);
+    backdrop-filter: blur(4px);
+    z-index: 0;
+    pointer-events: none;
+}
