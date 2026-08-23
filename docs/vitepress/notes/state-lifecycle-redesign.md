@@ -1,9 +1,10 @@
 # State Lifecycle & Config Redesign
 
 ::: info Status
-Design proposal — not yet implemented. Captures the decisions from the
-config-naming and state-modelling discussion so the refactor can be planned as
-one coherent change.
+Implemented. Captures the decisions from the config-naming and state-modelling
+discussion; the sections below describe the shipped design. Type-checked
+(`svelte-check`) and compiled (`cargo build`); runtime verification still
+recommended.
 :::
 
 This note bundles three connected changes:
@@ -85,10 +86,10 @@ show_popup = true
 message = "Touch grass."
 
 [system.autostart]
-launch_on_boot = true              # was [startup]
+enabled = true                     # was [startup].launch_on_boot
 
-[system.notification]
-notification = true                # end-of-day notify + sound live here
+[system.end_of_day]
+notification = true                # native end-of-day effects
 sound = true
 ```
 
@@ -96,7 +97,7 @@ Key moves:
 
 - `startup.launch_on_boot` is **not** a view or a state — it is native
   autostart → `system.autostart`.
-- `end_of_day.notification` / `sound` are native → `system.notification`; only
+- `end_of_day.notification` / `sound` are native → `system.end_of_day`; only
   the popup content (`show_popup`, `message`) stays with the state.
 - `workday.default_duration_seconds` has no phase of its own; it is the default
   the setup screen presents → `state.setup`. Promote a dedicated section later
@@ -148,24 +149,30 @@ implement only what they need.
 ```text
 start()   // on enter  — one-time setup
 update()  // per tick  — advance state-specific logic
-finish()  // per tick  — returns true when the state is done
+finish()  // per tick  — return the event to transition on, or null to stay
 end()     // on exit   — one-time teardown
 render()  // per tick  — return the immutable view shape for Svelte
 ```
 
 Lifecycle: `start()` → (`update()` / `finish()` / `render()` looped) → `end()`.
 
-**Driver loop**
+`finish()` returns the **event** to fire (or `null`), not a bool. Only the state
+knows both "am I done" and "where next" (e.g. running's
+`showPopup ? "showEndOfDay" : "enterOvertime"`), so the machine can apply the
+returned event generically without holding app policy.
+
+**Driver loop** (owned by the machine)
 
 ```text
-transition(from, to):
-    from.end()
-    to.start()
+send(event):
+    current.end()
+    switch(event)          # via the transition table
+    current.start()
 
 tick():
     current.update()
-    if current.finish():
-        transition(current, route(current))   # route via the transition table
+    event = current.finish()
+    if event: send(event)
     return current.render()
 ```
 
@@ -187,28 +194,61 @@ Cleanups this enables:
 - **The "Close terminates the app" task** becomes `closed.start()` — the
   terminate action lives with the state, not a view handler.
 
+### Generic `core/state` module
+
+The driver is application-independent, so it lives in `core/state/` and is
+parametrised by the app's render shape `R` and event set `E`:
+
+- **`State<R, E>`** — the lifecycle interface (`start`/`update`/`finish`/`end`/
+  `render`), plus `BaseState<R, E>` with no-op defaults.
+- **`StateMachine<S, E, R>`** — the single class a consumer uses. It owns the
+  state objects and drives their lifecycle: `send(event, now)` fires
+  `end`→switch→`start`; `tick(now)` runs `update`, applies `finish`'s event, and
+  returns `render`.
+- **`StateTransitionTable<S, E>`** — the routing detail (`from + event → to`),
+  owned privately by `StateMachine`. Not part of the module's public surface
+  (`index.ts` exports `StateMachine`, `State`, `BaseState`, `StateTransition`).
+
+`WorkdayState` is just `State<WorkdaySessionRenderState, WorkdaySessionEvent>`;
+`WorkdaySession` shrinks to persistence I/O plus wiring the states and
+transitions into a `StateMachine`. Naming: the lifecycle-driving class keeps the
+familiar name `StateMachine`; the pure table is the less-common
+`StateTransitionTable`, since consumers rarely touch it directly.
+
 ### Division of responsibility
 
-The declarative transition table stays the **router** — it owns the branch
-(`showPopup ? end of day : overtime`) and the user-event transitions. The
-lifecycle callbacks are purely **behaviour**. Two mechanisms, clear split: the
-table says *where next*, the callbacks say *what happens*.
+The transition table stays the **router** — it validates events and switches
+keys. The state's `finish()` owns the completion branch
+(`showPopup ? end of day : overtime`); the machine just applies whatever event
+it returns. Clear split: the table validates *whether* an event is legal, the
+state decides *which* event, and the machine performs the switch and hooks.
 
-## Open decisions
+## Resolved decisions
 
-1. **Exactly-once enforcement.** `start()`/`end()` must fire only inside
-   `transition()`, never per tick. Centralise there so no state re-runs entry
-   logic on every `update()`.
-2. **Same-tick entry.** On entering a state, run its `update()`/`finish()` on
-   the *same* tick or the *next* one? It matters for restore: a workday restored
-   *already* in overtime should `start()` and immediately render a non-blank
-   frame. Pick one rule and apply it everywhere.
+1. **Exactly-once enforcement.** `start()`/`end()` fire only inside the driver's
+   private `transition()`, never per tick. The initial `setup` state is entered
+   *without* a transition, so its `start()` (which resets the workday) does not
+   run on construction — important so `restore()` can load persistence first.
+2. **Same-tick entry.** After a transition, the driver renders the *new* state
+   on the same tick, so a restore already in overtime shows a filled frame
+   immediately.
 3. **`finish()` stays a bool.** It reports doneness only; the transition table
-   decides the destination. Keeps "am I done" separate from "what's next".
-4. **Event-driven vs tick-driven states.** `timer`/`overtime` finish on time —
-   `finish()` polling fits. `setup`/`closed` finish on a user action; their
-   `finish()` returns a flag flipped by an event handler. Decide whether all
-   states share the interface or only the tick-driven ones.
+   routes. Only `running` finishes on time, so the driver holds the single
+   `showPopup ? end-of-day : overtime` branch alongside the table.
+4. **All states share the interface** (per decision). `setup`/`closed` are
+   event-driven, so their `finish()` uses the no-op default (`false`) and they
+   transition via explicit event methods; tick-driven states override `finish()`.
+
+## Implementation notes
+
+- **Persistence stays at the async session boundary.** `start`/`restore`/
+  `finish` `await` `save`/`load`/`clear`; the state lifecycle callbacks are
+  synchronous. This keeps `tick()` sync (called every second) and avoids async
+  lifecycle plumbing while localStorage persistence is effectively synchronous.
+- **`closed` is platform-agnostic.** The state carries no native behavior; the
+  app layer (`App.svelte`) closes the window when the session reaches `closed`.
+- **`endOfDayShown`** is now set in `EndOfDayState.start()` (shown once on
+  entry) rather than by a manual guard in `tick()`.
 
 ## Impact map
 
@@ -223,11 +263,15 @@ whether to warn on unknown sections):
 - `src/app/config.ts` — mirror the types and defaults.
 - `src/app/modules/workday/WorkdayTimer.ts` — `TimerState` loses `overtime`;
   expose a finished check; drop overtime formatting.
-- `src/app/modules/workday/WorkdaySession.ts` — introduce the state lifecycle
-  (`start`/`update`/`finish`/`end`/`render`); move `endOfDayShown`, persistence
-  clearing, popup trigger, and colour selection into the owning states.
-- `src/app/App.svelte` — drive `tick()`/`render()`; `closeApp` becomes the
-  `closed` state's entry.
+- `src/core/state/` — new generic module: `State.ts` (`State`/`BaseState`),
+  `StateTransitionTable.ts` (the routing table, renamed from the old
+  `StateMachine`), `StateMachine.ts` (the lifecycle-driving machine), `index.ts`
+  (public surface).
+- `src/app/modules/workday/WorkdaySession.ts` — states become `State<…>`
+  subclasses; the session wires them into a `StateMachine` and keeps only
+  persistence I/O. `endOfDayShown`, popup trigger, and colour selection now live
+  in the owning states.
+- `src/app/App.svelte` — `closeApp` drives the `closed` transition; the app
+  layer performs the actual window teardown.
 - `docs/vitepress/architecture.md` — update the config and state sections.
-</content>
-</invoke>
+

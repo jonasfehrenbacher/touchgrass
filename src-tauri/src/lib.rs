@@ -31,7 +31,7 @@ impl DesktopIntegration {
             }
         };
 
-        Self::apply_autostart(app, config.startup.launch_on_boot);
+        Self::apply_autostart(app, config.system.autostart.enabled);
     }
 
     /// Enables or disables OS autostart to match the configured preference.

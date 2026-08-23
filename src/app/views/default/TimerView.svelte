@@ -1,9 +1,8 @@
 <script lang="ts">
     import { presentWindow } from "../../desktop/presentWindow";
-    import type { TimerState } from "../../modules/workday";
 
     export let displayValue = "";
-    export let timerState: TimerState = "working";
+    export let overtime = false;
     export let textColor = "";
     export let backgroundColor = "";
     export let overlayPosition = "bottom-left";
@@ -11,7 +10,7 @@
 
 <main
     class="timer"
-    class:timer--overtime={timerState === "overtime"}
+    class:timer--overtime={overtime}
     use:presentWindow={{ mode: "overlay", position: overlayPosition }}
     data-tauri-drag-region="deep"
 >

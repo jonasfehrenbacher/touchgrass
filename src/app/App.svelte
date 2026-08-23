@@ -83,8 +83,13 @@
         stopTimerUpdates();
     });
 
+    // The session's `closed` state is terminal but platform-agnostic: it cannot
+    // touch the window itself, so the app layer performs the actual teardown
+    // when the session enters that state.
     async function closeApp(): Promise<void> {
-        session?.closeSetup();
+        if (session) {
+            renderState = session.closeSetup();
+        }
 
         try {
             await getCurrentWindow().close();
@@ -154,17 +159,17 @@
 
 {#if renderState.endOfDayVisible && config}
     <EndOfDayView
-        message={config.endOfDay.message}
+        message={config.state.endOfDay.message}
         onDismiss={dismissEndOfDay}
         onFinish={finishWorkday}
     />
 {:else if isTimerScreen}
     <TimerView
         displayValue={renderState.timerDisplayValue}
-        timerState={renderState.timerState}
+        overtime={renderState.status === "overtime"}
         textColor={renderState.timerTextColor}
         backgroundColor={renderState.timerBackgroundColor}
-        overlayPosition={config?.timer.position}
+        overlayPosition={config?.state.timer.position}
     />
 {:else}
     <SetupView

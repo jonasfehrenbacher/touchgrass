@@ -1,9 +1,9 @@
-import { StateMachine, type StateTransition } from "../../../core/state/StateMachine";
+import { BaseState, StateMachine, type State, type StateTransition } from "../../../core/state";
 import { Duration } from "../../../core/time/Duration";
 import type { AppConfig } from "../../config";
 import { SetupInputParser } from "./SetupInputParser";
 import { Workday } from "./Workday";
-import { WorkdayTimer, type TimerState } from "./WorkdayTimer";
+import { WorkdayTimer } from "./WorkdayTimer";
 import type { WorkdayPersistence } from "./persistence/WorkdayPersistence";
 
 export type WorkdaySessionStatus = "setup" | "running" | "endOfDayPrompt" | "overtime" | "closed";
@@ -30,16 +30,9 @@ export interface WorkdaySessionRenderState {
     setupDuration: string;
     setupError: string;
     timerDisplayValue: string;
-    timerState: TimerState;
     timerTextColor: string;
     timerBackgroundColor: string;
     endOfDayVisible: boolean;
-}
-
-interface TimerRenderState {
-    displayValue: string;
-    state: TimerState;
-    textColor: string;
 }
 
 const TRANSITIONS: readonly StateTransition<WorkdaySessionStatus, WorkdaySessionEvent>[] = [
@@ -54,22 +47,274 @@ const TRANSITIONS: readonly StateTransition<WorkdaySessionStatus, WorkdaySession
     { from: "overtime", event: "finish", to: "setup" },
 ];
 
+/*************************************************************************************************************************************************
+
+ ██████  ████  ██   ██  ██████  █████   ██████  ██████  ██   ██  ██████  ██████   █████   █████   ██   ██    ██    ██████  ██████  ██████  █████
+   ██     ██   ███ ███  ██      ██  ██    ██    ██       ██ ██     ██    ██      ██   ██  ██  ██  ███ ███   ████     ██      ██    ██      ██  ██
+   ██     ██   ██ █ ██  █████   █████     ██    █████     ███      ██    █████   ██   ██  █████   ██ █ ██  ██  ██    ██      ██    █████   █████
+   ██     ██   ██   ██  ██      ██ ██     ██    ██       ██ ██     ██    ██      ██   ██  ██ ██   ██   ██  ██  ██    ██      ██    ██      ██ ██
+   ██     ██   ██   ██  ██      ██  ██    ██    ██      ██   ██    ██    ██      ██   ██  ██  ██  ██   ██  ██████    ██      ██    ██      ██  ██
+   ██    ████  ██   ██  ██████  ██  ██    ██    ██████  ██   ██    ██    ██       █████   ██  ██  ██   ██  ██  ██    ██      ██    ██████  ██  ██
+
+*************************************************************************************************************************************************/
+/**
+ * Formats timer values as text for views. This is not UI rendering: Svelte
+ * still owns markup, CSS, and layout. The formatter only applies timer display
+ * rules such as seconds visibility and overtime prefixing.
+ */
+class TimerTextFormatter {
+    format(
+        duration: Duration,
+        showSeconds: boolean,
+        includeOvertimeSign: boolean,
+        isOvertime: boolean,
+    ): string {
+        const wholeSeconds = isOvertime
+            ? Math.floor(duration.asSeconds())
+            : Math.ceil(duration.asSeconds());
+        const seconds = showSeconds ? wholeSeconds : this.roundForMinuteDisplay(wholeSeconds, isOvertime);
+        const value = `${this.pad(Math.floor(seconds / 3600))}:${this.pad(Math.floor((seconds % 3600) / 60))}`;
+        const prefix = includeOvertimeSign ? "+" : "";
+
+        return showSeconds ? `${prefix}${value}:${this.pad(seconds % 60)}` : `${prefix}${value}`;
+    }
+
+    private roundForMinuteDisplay(seconds: number, isOvertime: boolean): number {
+        const minutes = isOvertime ? Math.floor(seconds / 60) : Math.ceil(seconds / 60);
+
+        return minutes * 60;
+    }
+
+    private pad(value: number): string {
+        return value.toString().padStart(2, "0");
+    }
+}
+
+/*******************************************************************************************
+
+  █████  ██████  ██   ██  ██████ ██████  ██   ██ ██████
+ ██      ██   ██ ███  ██    ██   ██      ██   ██   ██
+ ██      ██   ██ ██ █ ██    ██   █████    ██ ██    ██
+ ██      ██   ██ ██  ███    ██   ██        ███     ██
+  █████  ██████  ██   ██    ██   ██████  ██   ██   ██
+
+*******************************************************************************************/
+/**
+ * Mutable data shared between the session states, plus the render helpers each
+ * state uses to describe itself. States own behavior; the context owns the data
+ * they read and write. Persistence is not held here — it is awaited at the
+ * async session boundary so state lifecycle callbacks can stay synchronous.
+ */
+class SessionContext {
+    workday: Workday | null = null;
+    setupStartTime: string;
+    setupDuration: string;
+    setupError = "";
+    endOfDayShown = false;
+    private readonly formatter = new TimerTextFormatter();
+
+    constructor(
+        readonly config: AppConfig,
+        now: Date,
+    ) {
+        this.setupStartTime = SetupInputParser.formatClockTime(now);
+        this.setupDuration = SetupInputParser.formatDuration(config.state.setup.defaultDurationSeconds);
+    }
+
+    /**
+     * Whether the active workday has reached its planned end.
+     */
+    hasWorkdayEnded(now: Date): boolean {
+        return !!this.workday && this.timer().hasEnded(now);
+    }
+
+    /**
+     * Default render shape: setup fields and no timer content.
+     */
+    baseRender(status: WorkdaySessionStatus): WorkdaySessionRenderState {
+        return {
+            status,
+            setupStartTime: this.setupStartTime,
+            setupDuration: this.setupDuration,
+            setupError: this.setupError,
+            timerDisplayValue: "",
+            timerTextColor: "",
+            timerBackgroundColor: this.config.state.timer.backgroundColor,
+            endOfDayVisible: false,
+        };
+    }
+
+    /**
+     * Countdown render: remaining time colored by the current tier.
+     */
+    countdownRender(status: WorkdaySessionStatus, now: Date): WorkdaySessionRenderState {
+        const base = this.baseRender(status);
+
+        if (!this.workday) {
+            return base;
+        }
+
+        const timer = this.timer();
+        const tier = timer.getTimerState(now);
+
+        return {
+            ...base,
+            timerDisplayValue: this.formatter.format(timer.getRemainingTime(now), this.showSeconds, false, false),
+            timerTextColor: this.config.state.timer.tiers[tier].textColor,
+        };
+    }
+
+    /**
+     * Overtime render: count-up (or held at zero) in the overtime color.
+     */
+    overtimeRender(status: WorkdaySessionStatus, now: Date): WorkdaySessionRenderState {
+        const base = this.baseRender(status);
+
+        if (!this.workday) {
+            return base;
+        }
+
+        const timer = this.timer();
+        const countUp = this.config.state.overtime.countUp;
+        const duration = countUp ? timer.getOvertime(now) : timer.getRemainingTime(now);
+
+        return {
+            ...base,
+            timerDisplayValue: this.formatter.format(duration, this.showSeconds, countUp, true),
+            timerTextColor: this.config.state.overtime.textColor,
+        };
+    }
+
+    private get showSeconds(): boolean {
+        return this.config.state.timer.showSeconds;
+    }
+
+    private timer(): WorkdayTimer {
+        // Callers guard on `workday` before reaching here.
+        return new WorkdayTimer(this.workday as Workday, this.config.state.timer);
+    }
+}
+
+/****************************************************************************
+
+  █████ ██████  █████  ██████ ██████ ██████
+ ██       ██   ██   ██   ██   ██     ██
+  ████    ██   ███████   ██   █████  ██████
+     ██   ██   ██   ██   ██   ██         ██
+ █████    ██   ██   ██   ██   ██████ ██████
+
+****************************************************************************/
+/**
+ * A single session state, specialising the generic core {@link State} with the
+ * workday render shape and event set. The core {@link StateMachine} drives the
+ * lifecycle; each state overrides only what it needs.
+ */
+type WorkdayState = State<WorkdaySessionRenderState, WorkdaySessionEvent>;
+
+abstract class BaseWorkdayState extends BaseState<WorkdaySessionRenderState, WorkdaySessionEvent> {
+    abstract readonly status: WorkdaySessionStatus;
+
+    constructor(protected readonly ctx: SessionContext) {
+        super();
+    }
+
+    render(_now: Date): WorkdaySessionRenderState {
+        return this.ctx.baseRender(this.status);
+    }
+}
+
+/**
+ * Setup screen. Entering setup means any active workday has been abandoned, so
+ * entry resets in-memory workday state and reseeds the start-time default.
+ * Persistence is cleared by the driver before this transition.
+ */
+class SetupState extends BaseWorkdayState {
+    readonly status = "setup" as const;
+
+    start(now: Date): void {
+        this.ctx.workday = null;
+        this.ctx.endOfDayShown = false;
+        this.ctx.setupError = "";
+        this.ctx.setupStartTime = SetupInputParser.formatClockTime(now);
+    }
+}
+
+/**
+ * Running countdown. When the workday reaches its planned end it finishes into
+ * the popup, or straight to overtime when the popup is disabled or already
+ * shown. Owning this branch keeps "where next" with the state; the machine just
+ * applies the event it returns.
+ */
+class RunningState extends BaseWorkdayState {
+    readonly status = "running" as const;
+
+    finish(now: Date): WorkdaySessionEvent | null {
+        if (!this.ctx.hasWorkdayEnded(now)) {
+            return null;
+        }
+
+        return this.ctx.config.state.endOfDay.showPopup && !this.ctx.endOfDayShown
+            ? "showEndOfDay"
+            : "enterOvertime";
+    }
+
+    render(now: Date): WorkdaySessionRenderState {
+        return this.ctx.countdownRender(this.status, now);
+    }
+}
+
+/**
+ * End-of-day popup. Shown once on entry; the popup stays until the user
+ * dismisses it, which the driver routes into overtime.
+ */
+class EndOfDayState extends BaseWorkdayState {
+    readonly status = "endOfDayPrompt" as const;
+
+    start(_now: Date): void {
+        this.ctx.endOfDayShown = true;
+    }
+
+    render(now: Date): WorkdaySessionRenderState {
+        return { ...this.ctx.countdownRender(this.status, now), endOfDayVisible: true };
+    }
+}
+
+/**
+ * Overtime. Counts up from the planned end in its own color until the user
+ * finishes the workday.
+ */
+class OvertimeState extends BaseWorkdayState {
+    readonly status = "overtime" as const;
+
+    render(now: Date): WorkdaySessionRenderState {
+        return this.ctx.overtimeRender(this.status, now);
+    }
+}
+
+/**
+ * Terminal state. The platform layer closes the window when it observes this
+ * status; the state itself has no native behavior.
+ */
+class ClosedState extends BaseWorkdayState {
+    readonly status = "closed" as const;
+}
+
 /*******************************************************************************************************************
 
- ██    ██   █████   █████   ██  ██  █████     ██    ██   ██   █████  ██████   █████   █████  ████   █████   ██   ██  
- ██ ██ ██  ██   ██  ██  ██  ██ ██   ██  ██   ████    ██ ██   ██      ██      ██      ██       ██   ██   ██  ███  ██  
- ██ ██ ██  ██   ██  █████   ████    ██   ██ ██  ██    ███     ████   █████    ████    ████    ██   ██   ██  ██ █ ██  
- ████████  ██   ██  ██ ██   ██ ██   ██   ██ ██  ██    ██         ██  ██          ██      ██   ██   ██   ██  ██  ███  
- ███  ███  ██   ██  ██  ██  ██  ██  ██  ██  ██████    ██         ██  ██          ██      ██   ██   ██   ██  ██   ██  
- ██    ██   █████   ██  ██  ██  ██  █████   ██  ██    ██     ████    ██████  ████    ████    ████   █████   ██   ██  
+ ██    ██   █████   █████   ██  ██  █████     ██    ██   ██   █████  ██████   █████   █████  ████   █████   ██   ██
+ ██ ██ ██  ██   ██  ██  ██  ██ ██   ██  ██   ████    ██ ██   ██      ██      ██      ██       ██   ██   ██  ███  ██
+ ██ ██ ██  ██   ██  █████   ████    ██   ██ ██  ██    ███     ████   █████    ████    ████    ██   ██   ██  ██ █ ██
+ ████████  ██   ██  ██ ██   ██ ██   ██   ██ ██  ██    ██         ██  ██          ██      ██   ██   ██   ██  ██  ███
+ ███  ███  ██   ██  ██  ██  ██  ██  ██  ██  ██████    ██         ██  ██          ██      ██   ██   ██   ██  ██   ██
+ ██    ██   █████   ██  ██  ██  ██  █████   ██  ██    ██     ████    ██████  ████    ████    ████   █████   ██   ██
 
 *******************************************************************************************************************/
 /**
  * Coordinates one active workday session.
  *
- * WorkdaySession owns the app-specific flow around the workday domain:
- * setup input parsing, persistence, timer render state, and transitions between
- * setup, running, end-of-day prompt, overtime, and closed states.
+ * WorkdaySession is the driver: it owns persistence and the transition table
+ * (which routes both user events and state completions), while each
+ * {@link WorkdayState} owns its own lifecycle behavior and rendering.
  *
  * It does not render UI. Svelte views consume its render state and emit user
  * actions back into the session.
@@ -87,39 +332,45 @@ export class WorkdaySession
             setupDuration,
             setupError,
             timerDisplayValue: "",
-            timerState: "working",
             timerTextColor: "",
             timerBackgroundColor: "",
             endOfDayVisible: false,
         };
     }
 
-    private readonly state = new StateMachine<WorkdaySessionStatus, WorkdaySessionEvent>("setup", TRANSITIONS);
-    private readonly timerTextFormatter = new WorkdaySession.TimerTextFormatter();
-    private workday: Workday | null = null;
-    private setupStartTime: string;
-    private setupDuration: string;
-    private setupError = "";
-    private endOfDayShown = false;
+    private readonly ctx: SessionContext;
+    private readonly machine: StateMachine<WorkdaySessionStatus, WorkdaySessionEvent, WorkdaySessionRenderState>;
 
     constructor(
-        private readonly config: AppConfig,
+        config: AppConfig,
         private readonly persistence: WorkdayPersistence,
         now = new Date(),
     ) {
-        this.setupStartTime = SetupInputParser.formatClockTime(now);
-        this.setupDuration = SetupInputParser.formatDuration(config.workday.defaultDurationSeconds);
+        this.ctx = new SessionContext(config, now);
+
+        const states: Record<WorkdaySessionStatus, WorkdayState> = {
+            setup: new SetupState(this.ctx),
+            running: new RunningState(this.ctx),
+            endOfDayPrompt: new EndOfDayState(this.ctx),
+            overtime: new OvertimeState(this.ctx),
+            closed: new ClosedState(this.ctx),
+        };
+
+        this.machine = new StateMachine("setup", TRANSITIONS, states);
     }
 
+    /**
+     * Restores a persisted active workday, if any, and resumes the timer.
+     */
     async restore(now = new Date()): Promise<WorkdaySessionRenderState> {
         const restoredWorkday = await this.persistence.load();
 
         if (!restoredWorkday?.active) {
-            return this.renderState();
+            return this.machine.render(now);
         }
 
-        this.workday = restoredWorkday;
-        this.state.send("restoreActive");
+        this.ctx.workday = restoredWorkday;
+        this.machine.send("restoreActive", now);
 
         return this.tick(now);
     }
@@ -128,166 +379,67 @@ export class WorkdaySession
      * Validates setup strings, starts a workday, persists it, and enters running state.
      */
     async start(input: WorkdayStartInput, now = new Date()): Promise<WorkdaySessionRenderState> {
-        this.setupStartTime = input.startTime;
-        this.setupDuration = input.duration;
+        this.ctx.setupStartTime = input.startTime;
+        this.ctx.setupDuration = input.duration;
 
         const useCurrentTime = input.startTime.trim() === "";
         const startTime = useCurrentTime ? now : SetupInputParser.parseStartTime(input.startTime, now);
         const durationSeconds = SetupInputParser.parseDurationSeconds(input.duration);
 
         if (!startTime) {
-            this.setupError = "Start time must be a valid local time.";
-            return this.renderState();
+            this.ctx.setupError = "Start time must be a valid local time.";
+            return this.machine.render(now);
         }
 
         if (!useCurrentTime && SetupInputParser.isPastStartTime(startTime, now)) {
-            this.setupError = "Start time cannot be in the past.";
-            return this.renderState();
+            this.ctx.setupError = "Start time cannot be in the past.";
+            return this.machine.render(now);
         }
 
         if (!durationSeconds) {
-            this.setupError = "Work duration must be HH:MM or HH:MM:SS and greater than zero.";
-            return this.renderState();
+            this.ctx.setupError = "Work duration must be HH:MM or HH:MM:SS and greater than zero.";
+            return this.machine.render(now);
         }
 
-        this.workday = Workday.start(startTime, Duration.seconds(durationSeconds));
-        await this.persistence.save(this.workday);
-        this.setupError = "";
-        this.endOfDayShown = false;
-        this.state.send("start");
+        this.ctx.workday = Workday.start(startTime, Duration.seconds(durationSeconds));
+        await this.persistence.save(this.ctx.workday);
+        this.ctx.setupError = "";
+        this.ctx.endOfDayShown = false;
+        this.machine.send("start", now);
 
         return this.tick(now);
     }
 
     /**
-     * Re-reads timer state from absolute timestamps and performs end-of-day transitions.
+     * Advances the current state and applies any time-driven transition.
      */
     tick(now = new Date()): WorkdaySessionRenderState {
-        const timer = this.readTimer(now);
-
-        if (timer?.state === "overtime" && this.state.current === "running") {
-            const event = this.config.endOfDay.showPopup && !this.endOfDayShown
-                ? "showEndOfDay"
-                : "enterOvertime";
-
-            this.endOfDayShown = event === "showEndOfDay" || this.endOfDayShown;
-            this.state.send(event);
-        }
-
-        return this.renderState(timer);
+        return this.machine.tick(now);
     }
 
     /**
-     * Closes only the popup state; overtime continues running.
+     * Closes only the popup; overtime continues running.
      */
     dismissEndOfDay(now = new Date()): WorkdaySessionRenderState {
-        this.sendIfAllowed("dismissEndOfDay");
-        return this.renderState(this.readTimer(now));
+        this.machine.send("dismissEndOfDay", now);
+        return this.machine.render(now);
     }
 
     /**
      * Clears persistence and returns to setup defaults.
      */
     async finish(now = new Date()): Promise<WorkdaySessionRenderState> {
-        this.workday = this.workday?.finish() ?? null;
         await this.persistence.clear();
-        this.workday = null;
-        this.endOfDayShown = false;
-        this.setupStartTime = SetupInputParser.formatClockTime(now);
-        this.sendIfAllowed("finish");
+        this.machine.send("finish", now);
 
-        return this.renderState();
-    }
-
-    closeSetup(): WorkdaySessionRenderState {
-        this.sendIfAllowed("closeSetup");
-        return this.renderState();
+        return this.machine.render(now);
     }
 
     /**
-     * Converts internal session state into the data shape consumed by Svelte views.
+     * Leaves setup without starting a workday; the app then terminates.
      */
-    private renderState(timer: TimerRenderState | null = null): WorkdaySessionRenderState {
-        return {
-            status: this.state.current,
-            setupStartTime: this.setupStartTime,
-            setupDuration: this.setupDuration,
-            setupError: this.setupError,
-            timerDisplayValue: timer?.displayValue ?? "",
-            timerState: timer?.state ?? "working",
-            timerTextColor: timer?.textColor ?? "",
-            timerBackgroundColor: this.config.timer.backgroundColor,
-            endOfDayVisible: this.state.current === "endOfDayPrompt",
-        };
+    closeSetup(now = new Date()): WorkdaySessionRenderState {
+        this.machine.send("closeSetup", now);
+        return this.machine.render(now);
     }
-
-    /**
-     * Reads workday timer data without changing session state.
-     */
-    private readTimer(now: Date): TimerRenderState | null {
-        if (!this.workday || this.state.current === "setup" || this.state.current === "closed") {
-            return null;
-        }
-
-        const timer = new WorkdayTimer(this.workday, this.config.timer);
-        const state = timer.getTimerState(now);
-        const countUp = state === "overtime" && this.config.overtime.countUp;
-        const duration = countUp ? timer.getOvertime(now) : timer.getRemainingTime(now);
-
-        return {
-            displayValue: this.timerTextFormatter.formatDuration(duration, this.config.timer.showSeconds, countUp, state),
-            state,
-            textColor: this.config.timer.states[state].textColor,
-        };
-    }
-
-    private sendIfAllowed(event: WorkdaySessionEvent): void {
-        if (this.state.can(event)) {
-            this.state.send(event);
-        }
-    }
-
-    /*************************************************************************************************************************************************
-
-     ██████  ████  ██   ██  ██████  █████   ██████  ██████  ██   ██  ██████  ██████   █████   █████   ██   ██    ██    ██████  ██████  ██████  █████   
-       ██     ██   ███ ███  ██      ██  ██    ██    ██       ██ ██     ██    ██      ██   ██  ██  ██  ███ ███   ████     ██      ██    ██      ██  ██  
-       ██     ██   ██ █ ██  █████   █████     ██    █████     ███      ██    █████   ██   ██  █████   ██ █ ██  ██  ██    ██      ██    █████   █████   
-       ██     ██   ██   ██  ██      ██ ██     ██    ██       ██ ██     ██    ██      ██   ██  ██ ██   ██   ██  ██  ██    ██      ██    ██      ██ ██   
-       ██     ██   ██   ██  ██      ██  ██    ██    ██      ██   ██    ██    ██      ██   ██  ██  ██  ██   ██  ██████    ██      ██    ██      ██  ██  
-       ██    ████  ██   ██  ██████  ██  ██    ██    ██████  ██   ██    ██    ██       █████   ██  ██  ██   ██  ██  ██    ██      ██    ██████  ██  ██  
-
-    *************************************************************************************************************************************************/
-    /**
-     * Formats timer values as text for views. This is not UI rendering: Svelte
-     * still owns markup, CSS, and layout. The formatter only applies timer
-     * display rules such as seconds visibility and overtime prefixing.
-     */
-    private static readonly TimerTextFormatter = class
-    {
-        formatDuration(
-            duration: Duration,
-            showSeconds: boolean,
-            includeOvertimeSign: boolean,
-            state: TimerState,
-        ): string {
-            const wholeSeconds = state === "overtime"
-                ? Math.floor(duration.asSeconds())
-                : Math.ceil(duration.asSeconds());
-            const seconds = showSeconds ? wholeSeconds : this.roundForMinuteDisplay(wholeSeconds, state);
-            const value = `${this.pad(Math.floor(seconds / 3600))}:${this.pad(Math.floor((seconds % 3600) / 60))}`;
-            const prefix = includeOvertimeSign ? "+" : "";
-
-            return showSeconds ? `${prefix}${value}:${this.pad(seconds % 60)}` : `${prefix}${value}`;
-        }
-
-        private roundForMinuteDisplay(seconds: number, state: TimerState): number {
-            const minutes = state === "overtime" ? Math.floor(seconds / 60) : Math.ceil(seconds / 60);
-
-            return minutes * 60;
-        }
-
-        private pad(value: number): string {
-            return value.toString().padStart(2, "0");
-        }
-    };
 }

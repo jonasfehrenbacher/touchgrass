@@ -1,49 +1,61 @@
 import { invoke } from '@tauri-apps/api/core';
 
 export interface AppConfig {
-    workday: WorkdayConfig;
-    timer: TimerConfig;
-    startup: StartupConfig;
-    overtime: OvertimeConfig;
-    endOfDay: EndOfDayConfig;
+    state: StateConfig;
+    system: SystemConfig;
 }
 
-export interface WorkdayConfig {
+export interface StateConfig {
+    setup: SetupStateConfig;
+    timer: TimerStateConfig;
+    overtime: OvertimeStateConfig;
+    endOfDay: EndOfDayStateConfig;
+}
+
+export interface SetupStateConfig {
     defaultDurationSeconds: number;
 }
 
-export interface TimerConfig {
+export interface TimerStateConfig {
     position: string;
     alwaysOnTop: boolean;
     showSeconds: boolean;
     backgroundColor: string;
-    states: TimerStatesConfig;
+    tiers: TimerTiersConfig;
 }
 
-export interface TimerStatesConfig {
-    working: TimerStateConfig;
-    ending: TimerStateConfig;
-    overtime: TimerStateConfig;
+export interface TimerTiersConfig {
+    working: TimerTierConfig;
+    ending: TimerTierConfig;
 }
 
-export interface TimerStateConfig {
+export interface TimerTierConfig {
     minRemainingRatio: number | null;
     textColor: string;
 }
 
-export interface StartupConfig {
-    launchOnBoot: boolean;
-}
-
-export interface OvertimeConfig {
+export interface OvertimeStateConfig {
     countUp: boolean;
+    textColor: string;
 }
 
-export interface EndOfDayConfig {
-    notification: boolean;
-    sound: boolean;
+export interface EndOfDayStateConfig {
     showPopup: boolean;
     message: string;
+}
+
+export interface SystemConfig {
+    autostart: AutostartConfig;
+    endOfDay: SystemEndOfDayConfig;
+}
+
+export interface AutostartConfig {
+    enabled: boolean;
+}
+
+export interface SystemEndOfDayConfig {
+    notification: boolean;
+    sound: boolean;
 }
 
 /**
@@ -56,21 +68,25 @@ export class ConfigLoader {
      * debugged without the Rust backend.
      */
     private static readonly DEV_FALLBACK_CONFIG: AppConfig = {
-        workday: { defaultDurationSeconds: 28800 },
-        timer: {
-            position: 'bottom-left',
-            alwaysOnTop: true,
-            showSeconds: true,
-            backgroundColor: '#000000',
-            states: {
-                working: { minRemainingRatio: 0.5, textColor: '#00c853' },
-                ending: { minRemainingRatio: 0.0, textColor: '#ff9800' },
-                overtime: { minRemainingRatio: null, textColor: '#f44336' },
+        state: {
+            setup: { defaultDurationSeconds: 28800 },
+            timer: {
+                position: 'bottom-left',
+                alwaysOnTop: true,
+                showSeconds: true,
+                backgroundColor: '#000000',
+                tiers: {
+                    working: { minRemainingRatio: 0.5, textColor: '#00c853' },
+                    ending: { minRemainingRatio: 0.0, textColor: '#ff9800' },
+                },
             },
+            overtime: { countUp: true, textColor: '#f44336' },
+            endOfDay: { showPopup: true, message: 'Touch grass.' },
         },
-        startup: { launchOnBoot: true },
-        overtime: { countUp: true },
-        endOfDay: { notification: true, sound: true, showPopup: true, message: 'Touch grass.' },
+        system: {
+            autostart: { enabled: true },
+            endOfDay: { notification: true, sound: true },
+        },
     };
 
     /**

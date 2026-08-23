@@ -2,6 +2,11 @@
 //!
 //! This module maps `touchgrass.toml` into typed Rust structures that can be
 //! returned to the frontend through Tauri IPC.
+//!
+//! Configuration is grouped by concern:
+//!
+//! - `state.*` mirrors the app's states (setup, timer, overtime, end of day).
+//! - `system.*` mirrors native integration (autostart, end-of-day effects).
 
 use serde::{Deserialize, Serialize};
 use std::{
@@ -24,7 +29,7 @@ use std::{
 struct Defaults;
 
 impl Defaults {
-    const WORKDAY_DURATION_SECONDS: i64 = 28800;
+    const SETUP_DEFAULT_DURATION_SECONDS: i64 = 28800;
     const TIMER_POSITION: &'static str = "bottom-left";
     const TIMER_ALWAYS_ON_TOP: bool = true;
     const TIMER_SHOW_SECONDS: bool = true;
@@ -33,14 +38,13 @@ impl Defaults {
     const WORKING_TEXT_COLOR: &'static str = "#00c853";
     const ENDING_MIN_REMAINING_RATIO: Option<f64> = Some(0.0);
     const ENDING_TEXT_COLOR: &'static str = "#ff9800";
-    const OVERTIME_MIN_REMAINING_RATIO: Option<f64> = None;
-    const OVERTIME_TEXT_COLOR: &'static str = "#f44336";
-    const LAUNCH_ON_BOOT: bool = true;
     const OVERTIME_COUNT_UP: bool = true;
-    const END_OF_DAY_NOTIFICATION: bool = true;
-    const END_OF_DAY_SOUND: bool = true;
+    const OVERTIME_TEXT_COLOR: &'static str = "#f44336";
     const END_OF_DAY_SHOW_POPUP: bool = true;
     const END_OF_DAY_MESSAGE: &'static str = "Touch grass.";
+    const AUTOSTART_ENABLED: bool = true;
+    const SYSTEM_NOTIFICATION: bool = true;
+    const SYSTEM_SOUND: bool = true;
 }
 
 /**********************************************************************************************************
@@ -54,54 +58,50 @@ impl Defaults {
 
 **********************************************************************************************************/
 
-#[derive(Debug, Deserialize, Serialize)]
+#[derive(Debug, Default, Deserialize, Serialize)]
 #[serde(default, rename_all(serialize = "camelCase"))]
 /// Complete runtime configuration returned to the frontend.
 pub struct AppConfig {
-    /// Workday defaults and constraints.
-    pub workday: WorkdayConfig,
-    /// Timer display and state configuration.
-    pub timer: TimerConfig,
-    /// Startup behavior.
-    pub startup: StartupConfig,
-    /// Overtime behavior.
-    pub overtime: OvertimeConfig,
-    /// End-of-day notification and popup behavior.
-    pub end_of_day: EndOfDayConfig,
+    /// Per-state configuration (setup, timer, overtime, end of day).
+    pub state: StateConfig,
+    /// Native system integration (autostart, end-of-day effects).
+    pub system: SystemConfig,
 }
 
-impl Default for AppConfig {
-    fn default() -> Self {
-        Self {
-            workday: WorkdayConfig::default(),
-            timer: TimerConfig::default(),
-            startup: StartupConfig::default(),
-            overtime: OvertimeConfig::default(),
-            end_of_day: EndOfDayConfig::default(),
-        }
-    }
+#[derive(Debug, Default, Deserialize, Serialize)]
+#[serde(default, rename_all(serialize = "camelCase"))]
+/// Configuration grouped by the app's states.
+pub struct StateConfig {
+    /// Setup screen defaults.
+    pub setup: SetupStateConfig,
+    /// Running timer display and color tiers.
+    pub timer: TimerStateConfig,
+    /// Overtime behavior and color.
+    pub overtime: OvertimeStateConfig,
+    /// End-of-day popup content.
+    pub end_of_day: EndOfDayStateConfig,
 }
 
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(default, rename_all(serialize = "camelCase"))]
-/// Workday configuration loaded from `touchgrass.toml`.
-pub struct WorkdayConfig {
-    /// Default planned workday duration in seconds.
+/// Setup-state configuration.
+pub struct SetupStateConfig {
+    /// Default planned workday duration in seconds presented by the setup screen.
     pub default_duration_seconds: i64,
 }
 
-impl Default for WorkdayConfig {
+impl Default for SetupStateConfig {
     fn default() -> Self {
         Self {
-            default_duration_seconds: Defaults::WORKDAY_DURATION_SECONDS,
+            default_duration_seconds: Defaults::SETUP_DEFAULT_DURATION_SECONDS,
         }
     }
 }
 
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(default, rename_all(serialize = "camelCase"))]
-/// Timer presentation and semantic state configuration.
-pub struct TimerConfig {
+/// Timer presentation and color-tier configuration.
+pub struct TimerStateConfig {
     /// Configured desktop timer position.
     pub position: String,
     /// Whether the timer window should stay above normal windows.
@@ -110,58 +110,61 @@ pub struct TimerConfig {
     pub show_seconds: bool,
     /// Timer background color as `#rrggbb`.
     pub background_color: String,
-    /// Semantic timer state thresholds and colors.
-    pub states: TimerStatesConfig,
+    /// Countdown color tiers.
+    pub tiers: TimerTiersConfig,
 }
 
-impl Default for TimerConfig {
+impl Default for TimerStateConfig {
     fn default() -> Self {
         Self {
             position: Defaults::TIMER_POSITION.to_string(),
             always_on_top: Defaults::TIMER_ALWAYS_ON_TOP,
             show_seconds: Defaults::TIMER_SHOW_SECONDS,
             background_color: Defaults::TIMER_BACKGROUND_COLOR.to_string(),
-            states: TimerStatesConfig::default(),
+            tiers: TimerTiersConfig::default(),
         }
     }
 }
 
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(default, rename_all(serialize = "camelCase"))]
-/// Configuration for all semantic timer states.
-pub struct TimerStatesConfig {
-    /// Configuration used while the workday is in the normal working state.
-    pub working: WorkingTimerStateConfig,
-    /// Configuration used when the workday is nearing its end.
-    pub ending: EndingTimerStateConfig,
-    /// Configuration used after the planned end time has passed.
-    pub overtime: OvertimeTimerStateConfig,
+/// Countdown color tiers, selected by remaining-time ratio while counting down.
+pub struct TimerTiersConfig {
+    /// Tier used during the normal working phase.
+    pub working: TimerTierConfig,
+    /// Tier used as the workday nears its end.
+    pub ending: TimerTierConfig,
 }
 
-impl Default for TimerStatesConfig {
+impl Default for TimerTiersConfig {
     fn default() -> Self {
         Self {
-            working: WorkingTimerStateConfig::default(),
-            ending: EndingTimerStateConfig::default(),
-            overtime: OvertimeTimerStateConfig::default(),
+            working: TimerTierConfig {
+                min_remaining_ratio: Defaults::WORKING_MIN_REMAINING_RATIO,
+                text_color: Defaults::WORKING_TEXT_COLOR.to_string(),
+            },
+            ending: TimerTierConfig {
+                min_remaining_ratio: Defaults::ENDING_MIN_REMAINING_RATIO,
+                text_color: Defaults::ENDING_TEXT_COLOR.to_string(),
+            },
         }
     }
 }
 
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(default, rename_all(serialize = "camelCase"))]
-/// Timer state configuration for the normal working phase.
-pub struct WorkingTimerStateConfig {
-    /// Minimum remaining duration ratio required for this state.
+/// A single countdown color tier.
+pub struct TimerTierConfig {
+    /// Minimum remaining duration ratio required for this tier.
     pub min_remaining_ratio: Option<f64>,
     /// Text color as `#rrggbb`.
     pub text_color: String,
 }
 
-impl Default for WorkingTimerStateConfig {
+impl Default for TimerTierConfig {
     fn default() -> Self {
         Self {
-            min_remaining_ratio: Defaults::WORKING_MIN_REMAINING_RATIO,
+            min_remaining_ratio: None,
             text_color: Defaults::WORKING_TEXT_COLOR.to_string(),
         }
     }
@@ -169,37 +172,18 @@ impl Default for WorkingTimerStateConfig {
 
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(default, rename_all(serialize = "camelCase"))]
-/// Timer state configuration for the ending phase.
-pub struct EndingTimerStateConfig {
-    /// Minimum remaining duration ratio required for this state.
-    pub min_remaining_ratio: Option<f64>,
-    /// Text color as `#rrggbb`.
+/// Overtime-state behavior and color.
+pub struct OvertimeStateConfig {
+    /// Whether overtime should count upward after the planned end time.
+    pub count_up: bool,
+    /// Overtime text color as `#rrggbb`.
     pub text_color: String,
 }
 
-impl Default for EndingTimerStateConfig {
+impl Default for OvertimeStateConfig {
     fn default() -> Self {
         Self {
-            min_remaining_ratio: Defaults::ENDING_MIN_REMAINING_RATIO,
-            text_color: Defaults::ENDING_TEXT_COLOR.to_string(),
-        }
-    }
-}
-
-#[derive(Debug, Deserialize, Serialize)]
-#[serde(default, rename_all(serialize = "camelCase"))]
-/// Timer state configuration for overtime.
-pub struct OvertimeTimerStateConfig {
-    /// Optional minimum remaining ratio for schema consistency.
-    pub min_remaining_ratio: Option<f64>,
-    /// Text color as `#rrggbb`.
-    pub text_color: String,
-}
-
-impl Default for OvertimeTimerStateConfig {
-    fn default() -> Self {
-        Self {
-            min_remaining_ratio: Defaults::OVERTIME_MIN_REMAINING_RATIO,
+            count_up: Defaults::OVERTIME_COUNT_UP,
             text_color: Defaults::OVERTIME_TEXT_COLOR.to_string(),
         }
     }
@@ -207,57 +191,64 @@ impl Default for OvertimeTimerStateConfig {
 
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(default, rename_all(serialize = "camelCase"))]
-/// Startup behavior loaded from runtime configuration.
-pub struct StartupConfig {
-    /// Whether touchgrass should launch when the operating system starts.
-    pub launch_on_boot: bool,
-}
-
-impl Default for StartupConfig {
-    fn default() -> Self {
-        Self {
-            launch_on_boot: Defaults::LAUNCH_ON_BOOT,
-        }
-    }
-}
-
-#[derive(Debug, Deserialize, Serialize)]
-#[serde(default, rename_all(serialize = "camelCase"))]
-/// Overtime behavior loaded from runtime configuration.
-pub struct OvertimeConfig {
-    /// Whether overtime should count upward after the planned end time.
-    pub count_up: bool,
-}
-
-impl Default for OvertimeConfig {
-    fn default() -> Self {
-        Self {
-            count_up: Defaults::OVERTIME_COUNT_UP,
-        }
-    }
-}
-
-#[derive(Debug, Deserialize, Serialize)]
-#[serde(default, rename_all(serialize = "camelCase"))]
-/// End-of-day behavior loaded from runtime configuration.
-pub struct EndOfDayConfig {
-    /// Whether to show a native notification.
-    pub notification: bool,
-    /// Whether to play a sound.
-    pub sound: bool,
+/// End-of-day popup content shown in the app.
+pub struct EndOfDayStateConfig {
     /// Whether to show an end-of-day popup.
     pub show_popup: bool,
     /// Message displayed when the workday ends.
     pub message: String,
 }
 
-impl Default for EndOfDayConfig {
+impl Default for EndOfDayStateConfig {
     fn default() -> Self {
         Self {
-            notification: Defaults::END_OF_DAY_NOTIFICATION,
-            sound: Defaults::END_OF_DAY_SOUND,
             show_popup: Defaults::END_OF_DAY_SHOW_POPUP,
             message: Defaults::END_OF_DAY_MESSAGE.to_string(),
+        }
+    }
+}
+
+#[derive(Debug, Default, Deserialize, Serialize)]
+#[serde(default, rename_all(serialize = "camelCase"))]
+/// Native system integration configuration.
+pub struct SystemConfig {
+    /// OS autostart behavior.
+    pub autostart: AutostartConfig,
+    /// Native effects fired at end of day.
+    pub end_of_day: SystemEndOfDayConfig,
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(default, rename_all(serialize = "camelCase"))]
+/// OS autostart configuration.
+pub struct AutostartConfig {
+    /// Whether touchgrass should launch when the operating system starts.
+    pub enabled: bool,
+}
+
+impl Default for AutostartConfig {
+    fn default() -> Self {
+        Self {
+            enabled: Defaults::AUTOSTART_ENABLED,
+        }
+    }
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(default, rename_all(serialize = "camelCase"))]
+/// Native end-of-day effects.
+pub struct SystemEndOfDayConfig {
+    /// Whether to show a native notification.
+    pub notification: bool,
+    /// Whether to play a sound.
+    pub sound: bool,
+}
+
+impl Default for SystemEndOfDayConfig {
+    fn default() -> Self {
+        Self {
+            notification: Defaults::SYSTEM_NOTIFICATION,
+            sound: Defaults::SYSTEM_SOUND,
         }
     }
 }
@@ -317,50 +308,36 @@ impl ConfigLoader {
     ******************************************************************************/
 
     fn validate_config(config: AppConfig) -> Result<AppConfig, String> {
-        Self::validate_workday(&config.workday)?;
-        Self::validate_timer(&config.timer)?;
+        Self::validate_setup(&config.state.setup)?;
+        Self::validate_timer(&config.state.timer)?;
+        Self::validate_overtime(&config.state.overtime)?;
 
         Ok(config)
     }
 
-    fn validate_workday(config: &WorkdayConfig) -> Result<(), String> {
+    fn validate_setup(config: &SetupStateConfig) -> Result<(), String> {
         if config.default_duration_seconds <= 0 {
-            return Err("workday.default_duration_seconds must be greater than zero.".to_string());
+            return Err(
+                "state.setup.default_duration_seconds must be greater than zero.".to_string(),
+            );
         }
 
         Ok(())
     }
 
-    fn validate_timer(config: &TimerConfig) -> Result<(), String> {
-        Self::validate_hex_color("timer.background_color", &config.background_color)?;
-        Self::validate_timer_states(&config.states)
+    fn validate_timer(config: &TimerStateConfig) -> Result<(), String> {
+        Self::validate_hex_color("state.timer.background_color", &config.background_color)?;
+        Self::validate_tier("state.timer.tiers.working", &config.tiers.working)?;
+        Self::validate_tier("state.timer.tiers.ending", &config.tiers.ending)
     }
 
-    fn validate_timer_states(config: &TimerStatesConfig) -> Result<(), String> {
-        Self::validate_timer_state(
-            "timer.states.working",
-            config.working.min_remaining_ratio,
-            &config.working.text_color,
-        )?;
-        Self::validate_timer_state(
-            "timer.states.ending",
-            config.ending.min_remaining_ratio,
-            &config.ending.text_color,
-        )?;
-        Self::validate_timer_state(
-            "timer.states.overtime",
-            config.overtime.min_remaining_ratio,
-            &config.overtime.text_color,
-        )
+    fn validate_tier(path: &str, config: &TimerTierConfig) -> Result<(), String> {
+        Self::validate_ratio(path, config.min_remaining_ratio)?;
+        Self::validate_hex_color(&format!("{path}.text_color"), &config.text_color)
     }
 
-    fn validate_timer_state(
-        path: &str,
-        min_remaining_ratio: Option<f64>,
-        text_color: &str,
-    ) -> Result<(), String> {
-        Self::validate_ratio(path, min_remaining_ratio)?;
-        Self::validate_hex_color(&format!("{path}.text_color"), text_color)
+    fn validate_overtime(config: &OvertimeStateConfig) -> Result<(), String> {
+        Self::validate_hex_color("state.overtime.text_color", &config.text_color)
     }
 
     fn validate_ratio(path: &str, ratio: Option<f64>) -> Result<(), String> {

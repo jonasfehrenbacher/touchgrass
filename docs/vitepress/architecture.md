@@ -109,3 +109,13 @@ The frontend is responsible for the user interface and touchgrass application st
 ## Configuration
 
 Runtime behavior comes from `touchgrass.toml` where specified. Colors, thresholds, durations, messages, and behavior toggles should be read from configuration instead of duplicated as hard-coded application constants.
+
+Configuration is grouped by concern:
+
+- `state.*` mirrors the app's states — `setup`, `timer`, `overtime`, `end_of_day`.
+- `system.*` mirrors native integration — `autostart`, and end-of-day effects (`notification`, `sound`).
+
+The timer counts **down** only; its `tiers` (`working`, `ending`) are color
+thresholds selected by remaining-time ratio. Reaching zero is the timer's
+terminal condition. **Overtime is a separate state**, not a timer tier — it owns
+its own count-up behavior (`count_up`) and color (`text_color`).

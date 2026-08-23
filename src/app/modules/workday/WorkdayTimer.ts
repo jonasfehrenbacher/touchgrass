@@ -1,15 +1,17 @@
 /**
  * Interprets a workday countdown as touchgrass timer state.
  */
-import type { TimerConfig, TimerStateConfig } from "../../config";
+import type { TimerStateConfig, TimerTierConfig } from "../../config";
 import { CountdownTimer } from "../../../core/time/CountdownTimer";
 import { Duration } from "../../../core/time/Duration";
 import { Workday } from "./Workday";
 
 /**
- * Semantic workday timer state used by views and presentation code.
+ * Countdown color tier while the timer counts down. Overtime is a separate
+ * session state, not a timer tier: reaching zero is the timer's terminal
+ * condition, not a state it keeps living in.
  */
-export type TimerState = "working" | "ending" | "overtime";
+export type TimerState = "working" | "ending";
 
 /**
  * Calculates remaining time, overtime, and semantic timer state for a workday.
@@ -22,9 +24,17 @@ export class WorkdayTimer {
      */
     constructor(
         workday: Workday,
-        private readonly timerConfig: TimerConfig,
+        private readonly timerConfig: TimerStateConfig,
     ) {
         this.timer = new CountdownTimer(workday.duration, workday.startTime);
+    }
+
+    /**
+     * Returns whether the workday has reached or passed its planned end. This is
+     * the timer's terminal condition and the trigger to leave the timer state.
+     */
+    hasEnded(currentTime = new Date()): boolean {
+        return this.getRemainingTime(currentTime).asMilliseconds() <= 0;
     }
 
     /**
@@ -49,29 +59,26 @@ export class WorkdayTimer {
     }
 
     /**
-     * Returns the semantic timer state for the current timestamp.
+     * Returns the countdown color tier for the current timestamp. Only
+     * meaningful while counting down; callers gate on {@link hasEnded} first.
      */
     getTimerState(currentTime = new Date()): TimerState {
-        if (this.getRemainingTime(currentTime).asMilliseconds() <= 0) {
-            return "overtime";
-        }
-
         const remainingRatio = this.getRemainingRatio(currentTime);
-        const timedStates: Array<[TimerState, TimerStateConfig]> = [
-            ["working", this.timerConfig.states.working],
-            ["ending", this.timerConfig.states.ending],
+        const tiers: Array<[TimerState, TimerTierConfig]> = [
+            ["working", this.timerConfig.tiers.working],
+            ["ending", this.timerConfig.tiers.ending],
         ];
-        const matchingState = timedStates
-            .filter(([, stateConfig]) => {
-                const minRemainingRatio = stateConfig.minRemainingRatio ?? 0;
+        const matchingTier = tiers
+            .filter(([, tier]) => {
+                const minRemainingRatio = tier.minRemainingRatio ?? 0;
 
                 return remainingRatio >= minRemainingRatio;
             })
             .sort(
-                ([, leftConfig], [, rightConfig]) =>
-                    (rightConfig.minRemainingRatio ?? 0) - (leftConfig.minRemainingRatio ?? 0),
+                ([, leftTier], [, rightTier]) =>
+                    (rightTier.minRemainingRatio ?? 0) - (leftTier.minRemainingRatio ?? 0),
             )[0];
 
-        return matchingState?.[0] ?? "ending";
+        return matchingTier?.[0] ?? "ending";
     }
 }

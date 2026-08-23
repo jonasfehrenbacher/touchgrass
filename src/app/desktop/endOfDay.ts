@@ -17,11 +17,11 @@ import type { AppConfig } from '../config';
  * disabled effects and unavailable APIs are simply skipped.
  */
 export async function triggerEndOfDayEffects(config: AppConfig): Promise<void> {
-    if (config.endOfDay.notification) {
-        await showNotification(config.endOfDay.message);
+    if (config.system.endOfDay.notification) {
+        await showNotification(config.state.endOfDay.message);
     }
 
-    if (config.endOfDay.sound) {
+    if (config.system.endOfDay.sound) {
         playChime();
     }
 }
