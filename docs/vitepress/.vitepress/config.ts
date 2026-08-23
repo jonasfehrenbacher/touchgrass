@@ -5,6 +5,7 @@ import typedocSidebar from "../api/typescript/typedoc-sidebar.json" with { type:
 export default defineConfig({
     title: "touchgrass",
     description: "A lightweight app that helps you stop working when your workday is over.",
+    lastUpdated: true,
     themeConfig: {
         // https://vitepress.dev/reference/default-theme-config
         search: {
@@ -65,8 +66,13 @@ export default defineConfig({
                 collapsed: true,
                 items: [
                     { text: "Generated App Comparison", link: "/notes/generated-app-comparison" },
-                    { text: "Tauri Setup Log", link: "/notes/tauri-setup-log" }
+                    { text: "Tauri Setup Log", link: "/notes/tauri-setup-log" },
                 ]
+            },
+            { 
+                text: "TODO",
+                collapsed: true,
+                link: "/todo"
             }
         ],
 
