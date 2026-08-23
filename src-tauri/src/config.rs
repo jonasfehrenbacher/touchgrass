@@ -52,6 +52,7 @@ impl Defaults {
     const AUTOSTART_ENABLED: bool = true;
     const SYSTEM_NOTIFICATION: bool = true;
     const SYSTEM_SOUND: bool = true;
+    const SYSTEM_SOUND_VOLUME: f64 = 0.2;
 }
 
 /**********************************************************************************************************
@@ -254,6 +255,11 @@ pub struct SystemEndOfDayConfig {
     pub notification: bool,
     /// Whether to play a sound.
     pub sound: bool,
+    /// Chime volume between 0.0 (silent) and 1.0 (full).
+    pub sound_volume: f64,
+    /// Path to a custom sound file. When set, the file is played instead of
+    /// the built-in chime. Omit or leave empty to use the built-in chime.
+    pub sound_file: Option<String>,
 }
 
 impl Default for SystemEndOfDayConfig {
@@ -261,6 +267,8 @@ impl Default for SystemEndOfDayConfig {
         Self {
             notification: Defaults::SYSTEM_NOTIFICATION,
             sound: Defaults::SYSTEM_SOUND,
+            sound_volume: Defaults::SYSTEM_SOUND_VOLUME,
+            sound_file: None,
         }
     }
 }
@@ -323,6 +331,7 @@ impl ConfigLoader {
         Self::validate_setup(&config.state.setup)?;
         Self::validate_timer(&config.state.timer)?;
         Self::validate_overtime(&config.state.overtime)?;
+        Self::validate_system_end_of_day(&config.system.end_of_day)?;
 
         Ok(config)
     }
@@ -354,6 +363,16 @@ impl ConfigLoader {
     fn validate_tier(path: &str, config: &TimerTierConfig) -> Result<(), String> {
         Self::validate_ratio(path, config.min_remaining_ratio)?;
         Self::validate_hex_color(&format!("{path}.text_color"), &config.text_color)
+    }
+
+    fn validate_system_end_of_day(config: &SystemEndOfDayConfig) -> Result<(), String> {
+        if !(0.0..=1.0).contains(&config.sound_volume) {
+            return Err(
+                "system.end_of_day.sound_volume must be between 0.0 and 1.0.".to_string(),
+            );
+        }
+
+        Ok(())
     }
 
     fn validate_overtime(config: &OvertimeStateConfig) -> Result<(), String> {

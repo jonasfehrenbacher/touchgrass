@@ -58,6 +58,8 @@ export interface AutostartConfig {
 export interface SystemEndOfDayConfig {
     notification: boolean;
     sound: boolean;
+    soundVolume: number;
+    soundFile: string | null;
 }
 
 /**
@@ -87,7 +89,7 @@ export class ConfigLoader {
         },
         system: {
             autostart: { enabled: true },
-            endOfDay: { notification: true, sound: true },
+            endOfDay: { notification: true, sound: true, soundVolume: 0.2, soundFile: null },
         },
     };
 

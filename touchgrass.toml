@@ -53,3 +53,7 @@ enabled = true
 [system.end_of_day]
 notification = true
 sound = true
+# Chime volume between 0.0 (silent) and 1.0 (full). Default: 0.2.
+sound_volume = 0.2
+# Path to a custom sound file. Plays instead of the built-in chime when set.
+# sound_file = "/path/to/sound.wav"

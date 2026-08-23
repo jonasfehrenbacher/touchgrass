@@ -10,6 +10,7 @@ import {
     requestPermission,
     sendNotification,
 } from '@tauri-apps/plugin-notification';
+import { convertFileSrc } from '@tauri-apps/api/core';
 import type { AppConfig } from '../config';
 
 export class EndOfDayEffects {
@@ -23,7 +24,10 @@ export class EndOfDayEffects {
         }
 
         if (config.system.endOfDay.sound) {
-            EndOfDayEffects.playChime();
+            await EndOfDayEffects.playSound(
+                config.system.endOfDay.soundVolume,
+                config.system.endOfDay.soundFile,
+            );
         }
     }
 
@@ -51,7 +55,23 @@ export class EndOfDayEffects {
         }
     }
 
-    private static playChime(): void {
+    private static async playSound(volume: number, filePath: string | null): Promise<void> {
+        if (filePath) {
+            try {
+                const url = convertFileSrc(filePath);
+                const audio = new Audio(url);
+                audio.volume = Math.min(1, Math.max(0, volume));
+                await audio.play();
+                return;
+            } catch (error) {
+                console.warn('[touchgrass] custom sound file failed, falling back to chime:', error);
+            }
+        }
+
+        EndOfDayEffects.playChime(volume);
+    }
+
+    private static playChime(volume: number): void {
         try {
             const AudioContextClass =
                 window.AudioContext ??
@@ -69,9 +89,10 @@ export class EndOfDayEffects {
             oscillator.frequency.value = 880;
 
             // Short fade-in/out envelope so the chime is soft rather than a hard click.
+            const peak = Math.max(0.0001, volume);
             const now = context.currentTime;
             gain.gain.setValueAtTime(0.0001, now);
-            gain.gain.exponentialRampToValueAtTime(0.2, now + 0.02);
+            gain.gain.exponentialRampToValueAtTime(peak, now + 0.02);
             gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.4);
 
             oscillator.connect(gain).connect(context.destination);
