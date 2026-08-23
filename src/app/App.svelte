@@ -1,59 +1,148 @@
 <script lang="ts">
-    import { onMount } from "svelte";
+    import { getCurrentWindow } from "@tauri-apps/api/window";
+    import { onDestroy, onMount } from "svelte";
     import { loadConfig, type AppConfig } from "./config";
-    import { LocalTimeFormatter } from "../core/time/LocalTimeFormatter";
+    import {
+        LocalStorageWorkdayPersistence,
+        WorkdaySession,
+        type WorkdaySessionRenderState,
+        type WorkdaySessionStatus,
+        type WorkdayStartInput,
+    } from "./modules/workday";
+    import EndOfDayView from "./views/default/EndOfDayView.svelte";
+    import SetupView from "./views/default/SetupView.svelte";
+    import TimerView from "./views/default/TimerView.svelte";
 
-    const localTimeFormatter = new LocalTimeFormatter();
-    const defaultStartTime = localTimeFormatter.format(new Date());
+    const persistence = new LocalStorageWorkdayPersistence();
+    const timerScreenStatuses: WorkdaySessionStatus[] = ["running", "endOfDayPrompt", "overtime"];
 
     let config: AppConfig | null = null;
-    let configError = "";
+    let session: WorkdaySession | null = null;
+    let renderState: WorkdaySessionRenderState = WorkdaySession.initialRenderState();
+    let timerInterval: number | null = null;
+
+    // Svelte reruns this reactive statement whenever renderState.status changes.
+    $: isTimerScreen = timerScreenStatuses.includes(renderState.status);
+
+    // Reactive vars like isTimerScreen only recompute after the current sync block,
+    // so async handlers must check the freshly returned status directly.
+    function isTimerScreenStatus(status: WorkdaySessionStatus): boolean {
+        return timerScreenStatuses.includes(status);
+    }
 
     onMount(async () => {
         try {
             config = await loadConfig();
+            session = new WorkdaySession(config, persistence);
+            renderState = await session.restore();
+
+            if (isTimerScreenStatus(renderState.status)) {
+                startTimerUpdates();
+            }
         } catch (error) {
-            configError = error instanceof Error ? error.message : String(error);
+            renderState = WorkdaySession.initialRenderState(
+                renderState.setupStartTime,
+                renderState.setupDuration,
+                `Configuration error: ${error instanceof Error ? error.message : String(error)}`,
+            );
         }
     });
 
-    function formatDuration(config: AppConfig | null): string {
-        function padTimePart(value: number): string {
-            return value.toString().padStart(2, "0");
+    onDestroy(() => {
+        stopTimerUpdates();
+    });
+
+    async function closeApp(): Promise<void> {
+        session?.closeSetup();
+
+        try {
+            await getCurrentWindow().close();
+        } catch {
+            window.close();
+        }
+    }
+
+    async function startWorkday(input: WorkdayStartInput): Promise<void> {
+        if (!session) {
+            renderState = WorkdaySession.initialRenderState(
+                renderState.setupStartTime,
+                renderState.setupDuration,
+                "Configuration has not loaded.",
+            );
+            return;
         }
 
-        if (!config) {
-            return "--:--";
+        renderState = await session.start(input);
+
+        if (isTimerScreenStatus(renderState.status)) {
+            startTimerUpdates();
+        }
+    }
+
+    async function finishWorkday(): Promise<void> {
+        if (!session) {
+            return;
         }
 
-        const totalSeconds = config.workday.defaultDurationSeconds;
-        const hours = Math.floor(totalSeconds / 3600);
-        const minutes = Math.floor((totalSeconds % 3600) / 60);
-        const seconds = Math.floor(totalSeconds % 60);
-        const hoursAndMinutes = `${padTimePart(hours)}:${padTimePart(minutes)}`;
+        renderState = await session.finish();
+        stopTimerUpdates();
+    }
 
-        return seconds === 0
-            ? hoursAndMinutes
-            : `${hoursAndMinutes}:${padTimePart(seconds)}`;
+    function dismissEndOfDay(): void {
+        if (!session) {
+            return;
+        }
+
+        renderState = session.dismissEndOfDay();
+    }
+
+    function startTimerUpdates(): void
+    {
+        function updateTimerState(): void {
+            if (!session) {
+                return;
+            }
+
+            renderState = session.tick();
+        }
+
+        stopTimerUpdates();
+        updateTimerState();
+        timerInterval = window.setInterval(updateTimerState, 1000);
+    }
+
+    function stopTimerUpdates(): void {
+        if (timerInterval === null) {
+            return;
+        }
+
+        window.clearInterval(timerInterval);
+        timerInterval = null;
     }
 </script>
 
-<main class="setup">
-    <section class="setup__panel" aria-labelledby="setup-title">
-        <p class="setup__eyebrow">touchgrass</p>
-        <h1 id="setup-title" class="setup__title">Start your workday</h1>
-        {#if configError}
-            <p class="setup__error">Configuration error: {configError}</p>
-        {/if}
-        <dl class="setup__defaults">
-            <div class="setup__default-row">
-                <dt class="setup__default-label">Start time</dt>
-                <dd class="setup__default-value">{defaultStartTime}</dd>
-            </div>
-            <div class="setup__default-row">
-                <dt class="setup__default-label">Work duration</dt>
-                <dd class="setup__default-value">{formatDuration(config)}</dd>
-            </div>
-        </dl>
-    </section>
-</main>
+{#if isTimerScreen}
+    <TimerView
+        displayValue={renderState.timerDisplayValue}
+        timerState={renderState.timerState}
+        textColor={renderState.timerTextColor}
+        backgroundColor={renderState.timerBackgroundColor}
+    />
+
+    {#if renderState.endOfDayVisible && config}
+        <EndOfDayView
+            message={config.endOfDay.message}
+            onDismiss={dismissEndOfDay}
+            onFinish={finishWorkday}
+        />
+    {/if}
+{:else}
+    <SetupView
+        startTime={renderState.setupStartTime}
+        duration={renderState.setupDuration}
+        error={renderState.setupError}
+        disabled={!session}
+        onStart={startWorkday}
+        onClose={closeApp}
+    />
+{/if}
