@@ -17,7 +17,6 @@
 
 ## In work
 
-- [ ] `P1` `BUG` | App terminates automatically after 1 to 10 minutes and terminates afterwards when it is started again.
 - [ ] `P1` `UI` | Allow timer and overtime state to be draggable with mouse (like teh other states are). The button must retain its click event.
 - [ ] `P2` `BUG` | The docs do no longer show the background image.
 - [ ] `P2` `UI` | Show error popup.
@@ -37,6 +36,7 @@
 
 ::: details Done
 
+- [x] `P1` `BUG` | App terminates automatically after 1 to 10 minutes and terminates afterwards when it is started again.
 - [x] `P3` `UI` | Instead of `(+1d)` show date
 - [x] `P3` `DOCS` | Use green color instead of purple
 - [x] `P3` `DOCS` | Add as background image grass
