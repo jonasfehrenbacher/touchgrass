@@ -20,6 +20,7 @@ export default defineConfig({
             ] },
             { text: "Getting Started", link: "/getting-started" },
             { text: "Dev Env", link: "/development-environment" },
+            { text: "Version Bump", link: "/version-bump" },
             { text: "Architecture", link: "/architecture" },
             { text: "Tech Stack", link: "/tech-stack/" },
             { text: "Project Structure", link: "/project-structure.md" },
@@ -33,6 +34,7 @@ export default defineConfig({
                 items: [
                     { text: "Getting Started", link: "/getting-started" },
                     { text: "Dev Env", link: "/development-environment" },
+                    { text: "Version Bump", link: "/version-bump" },
                     { text: "Documentation", items: [
                         { text: "TypeScript", link: "/api/typescript/", items: typedocSidebar },
                         { text: "Rust API", link: "/api/rust/touchgrass_lib/index.html", target: "_blank", rel: "noreferrer" },
