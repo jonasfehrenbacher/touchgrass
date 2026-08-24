@@ -8,6 +8,8 @@
     export let position = "center";
     export let alwaysOnTop = false;
     export let milkyGlass = false;
+    export let workedTime = "";
+    export let overtime = "";
     export let onDismiss: (() => void) | undefined = undefined;
     export let onFinish: (() => void) | undefined = undefined;
 </script>
@@ -26,6 +28,16 @@
         <span class="end-of-day__icon"><GrassIcon size={20} color={theme.primaryColor} /></span>
         <p class="end-of-day__eyebrow">Workday ended</p>
         <h2 id="end-of-day-title" class="end-of-day__title">{message}</h2>
+        <div class="end-of-day__metrics">
+            <div class="end-of-day__metric">
+                <span class="end-of-day__metric-label">You worked for</span>
+                <strong class="end-of-day__metric-value">{workedTime}</strong>
+            </div>
+            <div class="end-of-day__metric end-of-day__metric--overtime">
+                <span class="end-of-day__metric-label">Overtime</span>
+                <strong class="end-of-day__metric-value">{overtime}</strong>
+            </div>
+        </div>
         <div class="end-of-day__actions">
             <button class="end-of-day__button end-of-day__button--secondary" type="button" onclick={onDismiss}>
                 Dismiss
@@ -74,6 +86,44 @@
         margin: 0;
         font-size: 1.55rem;
         line-height: 1.2;
+    }
+
+    .end-of-day__metrics {
+        display: grid;
+        gap: 10px;
+        margin-top: 18px;
+    }
+
+    .end-of-day__metric {
+        border: 1px solid color-mix(in srgb, var(--end-of-day-border-color) 70%, transparent);
+        border-radius: 8px;
+        padding: 11px 12px;
+    }
+
+    .end-of-day__metric--overtime {
+        border-color: color-mix(in srgb, var(--end-of-day-danger-color) 45%, transparent);
+    }
+
+    .end-of-day__metric-label {
+        display: block;
+        color: var(--end-of-day-text-color);
+        font-size: 0.75rem;
+        font-weight: 700;
+        opacity: 0.72;
+        text-transform: uppercase;
+    }
+
+    .end-of-day__metric-value {
+        display: block;
+        margin-top: 4px;
+        color: var(--end-of-day-text-color);
+        font-size: 1rem;
+        line-height: 1.25;
+        overflow-wrap: anywhere;
+    }
+
+    .end-of-day__metric--overtime .end-of-day__metric-value {
+        color: var(--end-of-day-danger-color);
     }
 
     .end-of-day__actions {

@@ -30,6 +30,10 @@ export interface WorkdaySessionRenderState {
     setupDuration: string;
     setupError: string;
     timerDisplayValue: string;
+    workedDisplayValue: string;
+    plannedWorkDisplayValue: string;
+    remainingDisplayValue: string;
+    overtimeDisplayValue: string;
     timerTextColor: string;
     timerBackgroundColor: string;
     endOfDayVisible: boolean;
@@ -93,6 +97,40 @@ class TimerTextFormatter {
     }
 }
 
+class DurationSummaryFormatter {
+    format(duration: Duration, showSeconds: boolean, roundUp = false): string {
+        const wholeSeconds = this.wholeSeconds(duration, showSeconds, roundUp);
+        const hours = Math.floor(wholeSeconds / 3600);
+        const minutes = Math.floor((wholeSeconds % 3600) / 60);
+        const seconds = wholeSeconds % 60;
+        const parts: string[] = [];
+
+        if (hours > 0) {
+            parts.push(`${hours}h`);
+        }
+
+        parts.push(`${minutes} Min`);
+
+        if (showSeconds) {
+            parts.push(`${seconds} Sec`);
+        }
+
+        return parts.join(" ");
+    }
+
+    private wholeSeconds(duration: Duration, showSeconds: boolean, roundUp: boolean): number {
+        const seconds = Math.max(0, duration.asSeconds());
+
+        if (showSeconds) {
+            return roundUp ? Math.ceil(seconds) : Math.floor(seconds);
+        }
+
+        const minutes = roundUp ? Math.ceil(seconds / 60) : Math.floor(seconds / 60);
+
+        return minutes * 60;
+    }
+}
+
 /*******************************************************************************************
 
   █████  ██████  ██   ██  ██████ ██████  ██   ██ ██████
@@ -116,6 +154,7 @@ class SessionContext {
     endOfDayShown = false;
     endOfDayIsEarly = false;
     private readonly formatter = new TimerTextFormatter();
+    private readonly summaryFormatter = new DurationSummaryFormatter();
 
     constructor(
         readonly config: AppConfig,
@@ -142,6 +181,10 @@ class SessionContext {
             setupDuration: this.setupDuration,
             setupError: this.setupError,
             timerDisplayValue: "",
+            workedDisplayValue: "",
+            plannedWorkDisplayValue: "",
+            remainingDisplayValue: "",
+            overtimeDisplayValue: "",
             timerTextColor: "",
             timerBackgroundColor: this.config.state.timer.backgroundColor,
             endOfDayVisible: false,
@@ -165,6 +208,7 @@ class SessionContext {
         return {
             ...base,
             timerDisplayValue: this.formatter.format(timer.getRemainingTime(now), this.showSeconds, false, false),
+            ...this.summaryRender(now),
             timerTextColor: tier.textColor,
         };
     }
@@ -186,9 +230,41 @@ class SessionContext {
         return {
             ...base,
             timerDisplayValue: this.formatter.format(duration, this.showSeconds, countUp, true),
+            ...this.summaryRender(now),
             timerTextColor: this.config.state.overtime.textColor,
             timerBackgroundColor: this.config.state.overtime.backgroundColor,
         };
+    }
+
+    private summaryRender(now: Date): Pick<
+        WorkdaySessionRenderState,
+        "workedDisplayValue" | "plannedWorkDisplayValue" | "remainingDisplayValue" | "overtimeDisplayValue"
+    > {
+        if (!this.workday) {
+            return {
+                workedDisplayValue: "",
+                plannedWorkDisplayValue: "",
+                remainingDisplayValue: "",
+                overtimeDisplayValue: "",
+            };
+        }
+
+        const timer = this.timer();
+
+        return {
+            workedDisplayValue: this.summaryFormatter.format(this.elapsedTime(now), this.showSeconds),
+            plannedWorkDisplayValue: this.summaryFormatter.format(this.workday.duration, this.showSeconds),
+            remainingDisplayValue: this.summaryFormatter.format(timer.getRemainingTime(now), this.showSeconds, true),
+            overtimeDisplayValue: this.summaryFormatter.format(timer.getOvertime(now), this.showSeconds),
+        };
+    }
+
+    private elapsedTime(now: Date): Duration {
+        if (!this.workday) {
+            return Duration.seconds(0);
+        }
+
+        return Duration.milliseconds(Math.max(0, now.getTime() - this.workday.startTime.getTime()));
     }
 
     private get showSeconds(): boolean {
@@ -353,6 +429,10 @@ export class WorkdaySession
             setupDuration,
             setupError,
             timerDisplayValue: "",
+            workedDisplayValue: "",
+            plannedWorkDisplayValue: "",
+            remainingDisplayValue: "",
+            overtimeDisplayValue: "",
             timerTextColor: "",
             timerBackgroundColor: "",
             endOfDayVisible: false,

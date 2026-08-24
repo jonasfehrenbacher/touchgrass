@@ -11,6 +11,9 @@
     export let position = "center";
     export let alwaysOnTop = false;
     export let milkyGlass = false;
+    export let workedTime = "";
+    export let plannedWorkTime = "";
+    export let remainingTime = "";
     export let onContinue: (() => void) | undefined = undefined;
     export let onFinish: (() => void) | undefined = undefined;
 </script>
@@ -30,6 +33,16 @@
         <p class="early-finish__eyebrow">Workday</p>
         <h2 id="early-finish-title" class="early-finish__title">{message}</h2>
         <p class="early-finish__description">You still have time left. Do you want to leave early?</p>
+        <div class="early-finish__metrics">
+            <div class="early-finish__metric">
+                <span class="early-finish__metric-label">Working time</span>
+                <strong class="early-finish__metric-value">{workedTime} / {plannedWorkTime}</strong>
+            </div>
+            <div class="early-finish__metric early-finish__metric--remaining">
+                <span class="early-finish__metric-label">Remaining time</span>
+                <strong class="early-finish__metric-value">{remainingTime}</strong>
+            </div>
+        </div>
         <div class="early-finish__actions">
             <button class="early-finish__button early-finish__button--secondary" type="button" onclick={onContinue}>
                 Continue workday
@@ -85,6 +98,39 @@
         color: var(--early-finish-muted-text-color);
         font-size: 0.875rem;
         line-height: 1.4;
+    }
+
+    .early-finish__metrics {
+        display: grid;
+        gap: 10px;
+        margin-top: 18px;
+    }
+
+    .early-finish__metric {
+        border: 1px solid color-mix(in srgb, var(--early-finish-border-color) 70%, transparent);
+        border-radius: 8px;
+        padding: 11px 12px;
+    }
+
+    .early-finish__metric--remaining {
+        border-color: color-mix(in srgb, var(--early-finish-border-color) 80%, transparent);
+    }
+
+    .early-finish__metric-label {
+        display: block;
+        color: var(--early-finish-muted-text-color);
+        font-size: 0.75rem;
+        font-weight: 700;
+        text-transform: uppercase;
+    }
+
+    .early-finish__metric-value {
+        display: block;
+        margin-top: 4px;
+        color: var(--early-finish-text-color);
+        font-size: 1rem;
+        line-height: 1.25;
+        overflow-wrap: anywhere;
     }
 
     .early-finish__actions {

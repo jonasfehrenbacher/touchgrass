@@ -274,6 +274,9 @@
         position={config.state.endOfDay.position}
         alwaysOnTop={config.state.endOfDay.alwaysOnTop}
         milkyGlass={config.state.endOfDay.milkyGlass}
+        workedTime={renderState.workedDisplayValue}
+        plannedWorkTime={renderState.plannedWorkDisplayValue}
+        remainingTime={renderState.remainingDisplayValue}
         onContinue={dismissEndOfDay}
         onFinish={finishWorkday}
     />
@@ -284,6 +287,8 @@
         position={config.state.endOfDay.position}
         alwaysOnTop={config.state.endOfDay.alwaysOnTop}
         milkyGlass={config.state.endOfDay.milkyGlass}
+        workedTime={renderState.workedDisplayValue}
+        overtime={renderState.overtimeDisplayValue}
         onDismiss={dismissEndOfDay}
         onFinish={finishWorkday}
     />
