@@ -1,7 +1,7 @@
 //! Runtime configuration loading and validation.
 //!
-//! This module maps `touchgrass.toml` into typed Rust structures that can be
-//! returned to the frontend through Tauri IPC.
+//! This module maps the user `touchgrass.toml` into typed Rust structures that
+//! can be returned to the frontend through Tauri IPC.
 //!
 //! Configuration is grouped by concern:
 //!
@@ -10,9 +10,13 @@
 
 use serde::{Deserialize, Serialize};
 use std::{
-    fs,
+    env, fs,
     path::{Path, PathBuf},
 };
+
+const CONFIG_DIR_NAME: &str = "com.fehrenworks.touchgrass";
+const CONFIG_FILE_NAME: &str = "touchgrass.toml";
+const DEFAULT_CONFIG_SOURCE: &str = include_str!("../../touchgrass.toml");
 
 /******************************************************************************************************************
 
@@ -284,13 +288,14 @@ impl Default for SystemEndOfDayConfig {
 
 ***************************************************************************************************/
 
-/// Loads and validates `touchgrass.toml`.
+/// Loads and validates the user `touchgrass.toml`.
 pub struct ConfigLoader;
 
 impl ConfigLoader {
-    /// Loads the runtime configuration from `touchgrass.toml`.
+    /// Loads the runtime configuration from the user config directory.
     pub fn load() -> Result<AppConfig, String> {
         let path = Self::config_path()?;
+        Self::ensure_config_file(&path)?;
         let source = Self::read_source(&path)?;
         let config = Self::parse(&path, &source)?;
 
@@ -298,12 +303,32 @@ impl ConfigLoader {
     }
 
     fn config_path() -> Result<PathBuf, String> {
-        let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-        let project_root = manifest_dir
-            .parent()
-            .ok_or_else(|| "Failed to find project root from Cargo manifest path.".to_string())?;
+        let config_root = match env::var_os("XDG_CONFIG_HOME") {
+            Some(path) if !path.is_empty() => PathBuf::from(path),
+            _ => {
+                let home = env::var_os("HOME")
+                    .ok_or_else(|| "Failed to find home directory for config file.".to_string())?;
 
-        Ok(project_root.join("touchgrass.toml"))
+                PathBuf::from(home).join(".config")
+            }
+        };
+
+        Ok(config_root.join(CONFIG_DIR_NAME).join(CONFIG_FILE_NAME))
+    }
+
+    fn ensure_config_file(path: &Path) -> Result<(), String> {
+        if path.exists() {
+            return Ok(());
+        }
+
+        let directory = path
+            .parent()
+            .ok_or_else(|| format!("Failed to find config directory for {}.", path.display()))?;
+
+        fs::create_dir_all(directory)
+            .map_err(|error| format!("Failed to create {}: {error}", directory.display()))?;
+        fs::write(path, DEFAULT_CONFIG_SOURCE)
+            .map_err(|error| format!("Failed to create {}: {error}", path.display()))
     }
 
     fn read_source(path: &Path) -> Result<String, String> {
@@ -367,9 +392,7 @@ impl ConfigLoader {
 
     fn validate_system_end_of_day(config: &SystemEndOfDayConfig) -> Result<(), String> {
         if !(0.0..=1.0).contains(&config.sound_volume) {
-            return Err(
-                "system.end_of_day.sound_volume must be between 0.0 and 1.0.".to_string(),
-            );
+            return Err("system.end_of_day.sound_volume must be between 0.0 and 1.0.".to_string());
         }
 
         Ok(())
@@ -402,7 +425,9 @@ impl ConfigLoader {
         if valid {
             Ok(())
         } else {
-            Err(format!("{path} must be a valid #rrggbb or #rrggbbaa color."))
+            Err(format!(
+                "{path} must be a valid #rrggbb or #rrggbbaa color."
+            ))
         }
     }
 }
