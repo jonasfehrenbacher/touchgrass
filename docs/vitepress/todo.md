@@ -6,14 +6,12 @@
 ## Backlog v2.0
 
 - [ ] `P3` `UI` | I18N
-- [ ] `P3` `DOCS` | In getting-started in the release build show also where the targets are, how to install the app and where to configure it in linux
-- [ ] `P3` `STATE` | make it possible to run the end of day state and overtime state at the same time (see [notes/state-lifecycle-redesign](/notes/state-lifecycle-redesign) "Future").
-- [ ] `P3` `CONFIG` | Add option to display time on all monitors / to mirrow the display. If one item is clicked and end of day opens, then none timer or overtime may be displayed.
-- [ ] `P3` `UI` | Windows shows artifacts on the view edges.
+- [ ] `P3` `UI` `BUG` | Windows shows artifacts on the view edges.
 
 ## Backlog v1.0
 
-
+- [ ] `P3` `CONFIG` | Add option to display time on all monitors / to mirrow the display. Must be disabled by default in tougrass.toml
+- [ ] `P1` `UI` | early finish view should show how long the user worked and how much time would still be left. Maybe a `Working time: 4h 30 Min 12 Sec / 6h 10 Min 0 Sec` and a `Remaining time: 1h 39 Min 48 Sec` bellow would be good. Further more the end of day state should show `You worked for 6h 12 Min.` and bellow `Overtime: 2 Min` for example. Something like that. The time must update and be highlighted.
 
 ## In work
 
@@ -22,6 +20,7 @@
 
 ::: details Done
 
+- [x] `P3` `DOCS` | In getting-started in the release build show also where the targets are, how to install the app and where to configure it in linux
 - [x] `P3` `BUILD` | Test on windows
 - [x] `P3` `UI` | Allow the window to be a milky glass. Add also touchgrass.toml switch option for: setup, end of day, timer and overtime state. | Note: still not working on X11...
 - [x] `P3` `UI` | have themes (e.g. dark and light themes)

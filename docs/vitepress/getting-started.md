@@ -60,6 +60,18 @@ npm run tauri -- build
 
 This runs the frontend build first, then builds and bundles the Tauri app.
 
+**Building Windows on linux:**
+
+```bash
+$ npm run tauri -- build --runner cargo-xwin --target x86_64-pc-windows-msvc
+```
+
+**Output:**
+- touchgrass/src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/touchgrass_1.0.0_x64-setup.exe
+- touchgrass/src-tauri/target/release/bundle/appimage/touchgrass_1.0.0_amd64.AppImage
+- touchgrass/src-tauri/target/release/bundle/rpm/touchgrass-1.0.0-1.x86_64.rpm
+- touchgrass/src-tauri/target/release/bundle/deb/touchgrass_1.0.0_amd64.deb
+
 ## Documentation
 
 Start the documentation site:
