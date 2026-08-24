@@ -484,6 +484,27 @@ impl ConfigLoader {
     }
 
     fn config_path() -> Result<PathBuf, String> {
+        Ok(Self::config_root()?.join(CONFIG_DIR_NAME).join(CONFIG_FILE_NAME))
+    }
+
+    #[cfg(target_os = "windows")]
+    fn config_root() -> Result<PathBuf, String> {
+        if let Some(path) = env::var_os("APPDATA").filter(|path| !path.is_empty()) {
+            return Ok(PathBuf::from(path));
+        }
+
+        if let Some(path) = env::var_os("LOCALAPPDATA").filter(|path| !path.is_empty()) {
+            return Ok(PathBuf::from(path));
+        }
+
+        env::var_os("USERPROFILE")
+            .filter(|path| !path.is_empty())
+            .map(|path| PathBuf::from(path).join("AppData").join("Roaming"))
+            .ok_or_else(|| "Failed to find Windows config directory.".to_string())
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    fn config_root() -> Result<PathBuf, String> {
         let config_root = match env::var_os("XDG_CONFIG_HOME") {
             Some(path) if !path.is_empty() => PathBuf::from(path),
             _ => {
@@ -494,7 +515,7 @@ impl ConfigLoader {
             }
         };
 
-        Ok(config_root.join(CONFIG_DIR_NAME).join(CONFIG_FILE_NAME))
+        Ok(config_root)
     }
 
     fn ensure_config_file(path: &Path) -> Result<(), String> {

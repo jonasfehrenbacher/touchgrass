@@ -41,6 +41,18 @@ This uses **VitePress** which can combine:
 
 VitePress is installed via npm and its data lies in this project in `docs/vitepress`.
 
+**Build on linux:**
+```bash
+$ npm run tauri -- build
+$ npm run tauri build -- --runner cargo-xwin --target x86_64-pc-windows-msvc
+```
+
+Output:
+- touchgrass/src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/touchgrass_0.1.0_x64-setup.exe
+- touchgrass/src-tauri/target/release/bundle/appimage/touchgrass_0.1.0_amd64.AppImage
+- touchgrass/src-tauri/target/release/bundle/rpm/touchgrass-0.1.0-1.x86_64.rpm
+- touchgrass/src-tauri/target/release/bundle/deb/touchgrass_0.1.0_amd64.deb
+
 ## App files
 
 - Storage in linux: `~/.local/share/com.fehrenworks.touchgrass/workday.json`

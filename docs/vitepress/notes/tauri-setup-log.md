@@ -50,3 +50,12 @@ $ curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.7/install.sh | bas
 $ npm install --save-dev vitepress@next
 $ npm install --save-dev typedoc typedoc-plugin-markdown typedoc-vitepress-theme
 ```
+
+## Setup to compile for windows on linux
+
+```bash
+$ rustup target add x86_64-pc-windows-msvc
+$ cargo install --locked cargo-xwin
+sudo apt install clang lld llvm nsis
+$ npm run tauri build -- --runner cargo-xwin --target x86_64-pc-windows-msvc
+```
