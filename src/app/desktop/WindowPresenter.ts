@@ -210,12 +210,13 @@ export class WindowPresenter {
         const height = Math.ceil(logicalHeight * scale);
         const margin = Math.round(EDGE_MARGIN * scale);
 
-        const left = monitor.position.x + margin;
-        const right = monitor.position.x + monitor.size.width - width - margin;
-        const centerX = monitor.position.x + Math.round((monitor.size.width - width) / 2);
-        const top = monitor.position.y + margin;
-        const bottom = monitor.position.y + monitor.size.height - height - margin;
-        const centerY = monitor.position.y + Math.round((monitor.size.height - height) / 2);
+        const bounds = monitor.workArea;
+        const left = bounds.position.x + margin;
+        const right = bounds.position.x + bounds.size.width - width - margin;
+        const centerX = bounds.position.x + Math.round((bounds.size.width - width) / 2);
+        const top = bounds.position.y + margin;
+        const bottom = bounds.position.y + bounds.size.height - height - margin;
+        const centerY = bounds.position.y + Math.round((bounds.size.height - height) / 2);
 
         const targets: Record<string, [number, number]> = {
             'top-left': [left, top],
