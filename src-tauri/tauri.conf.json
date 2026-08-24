@@ -21,6 +21,7 @@
         "minHeight": 1,
         "resizable": false,
         "transparent": true,
+        "backgroundColor": "#00000000",
         "decorations": false,
         "shadow": false
       }
