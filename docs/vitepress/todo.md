@@ -9,6 +9,7 @@
 
 ## Backlog v1.0
 
+- [ ] `P3` `LOG` | On error message popup add a icon that links to the log file. Maybe also config file.
 
 ## In work
 
