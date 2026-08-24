@@ -8,7 +8,22 @@ mod logger;
 
 use logger::Logger;
 use tauri::{AppHandle, Manager};
-use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
+use tauri_plugin_autostart::MacosLauncher;
+#[cfg(not(target_os = "windows"))]
+use tauri_plugin_autostart::ManagerExt;
+
+#[cfg(target_os = "windows")]
+const WINDOWS_AUTOSTART_RUN_KEY: &str = "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run";
+#[cfg(target_os = "windows")]
+const WINDOWS_STARTUP_APPROVED_RUN_KEY: &str =
+    "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run";
+#[cfg(target_os = "windows")]
+// Windows stores each Startup Apps enablement state as 12 bytes:
+// bytes 0..4: state (`0x02 0x00 0x00 0x00` = enabled),
+// bytes 4..12: FILETIME-like disable timestamp (`0` when enabled).
+const WINDOWS_STARTUP_APPROVED_ENABLED: [u8; 12] = [
+    0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+];
 
 /// Loads the runtime application configuration for the frontend.
 #[tauri::command]
@@ -56,6 +71,23 @@ impl DesktopIntegration {
     }
 
     /// Enables or disables OS autostart to match the configured preference.
+    #[cfg(target_os = "windows")]
+    fn apply_autostart(app: &tauri::App, launch_on_boot: bool) {
+        let result = Self::apply_windows_autostart(app, launch_on_boot);
+
+        if let Err(error) = result {
+            Self::log(
+                app,
+                "ERROR",
+                "autostart",
+                "Failed to apply Windows autostart setting.",
+                Some(&error),
+            );
+        }
+    }
+
+    /// Enables or disables OS autostart to match the configured preference.
+    #[cfg(not(target_os = "windows"))]
     fn apply_autostart(app: &tauri::App, launch_on_boot: bool) {
         let manager = app.autolaunch();
 
@@ -74,6 +106,64 @@ impl DesktopIntegration {
                 Some(&error.to_string()),
             );
         }
+    }
+
+    #[cfg(target_os = "windows")]
+    fn apply_windows_autostart(app: &tauri::App, launch_on_boot: bool) -> Result<(), String> {
+        use std::{env, io};
+        use winreg::enums::RegType::REG_BINARY;
+        use winreg::enums::{HKEY_CURRENT_USER, KEY_SET_VALUE};
+        use winreg::{RegKey, RegValue};
+
+        let app_name = app.package_info().name.as_str();
+        let hkcu = RegKey::predef(HKEY_CURRENT_USER);
+        let run_key = hkcu
+            .open_subkey_with_flags(WINDOWS_AUTOSTART_RUN_KEY, KEY_SET_VALUE)
+            .map_err(|error| format!("failed to open Windows Run key: {error}"))?;
+
+        if !launch_on_boot {
+            match run_key.delete_value(app_name) {
+                Ok(()) => {}
+                Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+                Err(error) => return Err(format!("failed to remove Windows Run value: {error}")),
+            }
+
+            return Ok(());
+        }
+
+        let exe = env::current_exe()
+            .map_err(|error| format!("failed to resolve current executable: {error}"))?;
+        let command = format!("\"{}\"", exe.display());
+
+        run_key
+            .set_value(app_name, &command)
+            .map_err(|error| format!("failed to write Windows Run value: {error}"))?;
+
+        if let Ok(startup_key) =
+            hkcu.open_subkey_with_flags(WINDOWS_STARTUP_APPROVED_RUN_KEY, KEY_SET_VALUE)
+        {
+            startup_key
+                .set_raw_value(
+                    app_name,
+                    &RegValue {
+                        vtype: REG_BINARY,
+                        bytes: WINDOWS_STARTUP_APPROVED_ENABLED.to_vec(),
+                    },
+                )
+                .map_err(|error| {
+                    format!("failed to mark Windows autostart as enabled: {error}")
+                })?;
+        }
+
+        Self::log(
+            app,
+            "INFO",
+            "autostart",
+            "Windows autostart registered.",
+            Some(&command),
+        );
+
+        Ok(())
     }
 
     fn log(app: &tauri::App, level: &str, category: &str, message: &str, details: Option<&str>) {

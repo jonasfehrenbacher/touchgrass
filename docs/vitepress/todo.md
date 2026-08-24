@@ -5,7 +5,6 @@
 
 ## Backlog v2.0
 
-- [ ] `P3` `BUILD` | Test on windows
 - [ ] `P3` `UI` | I18N
 - [ ] `P3` `DOCS` | In getting-started in the release build show also where the targets are, how to install the app and where to configure it in linux
 - [ ] `P3` `STATE` | make it possible to run the end of day state and overtime state at the same time (see [notes/state-lifecycle-redesign](/notes/state-lifecycle-redesign) "Future").
@@ -22,6 +21,7 @@
 
 ::: details Done
 
+- [x] `P3` `BUILD` | Test on windows
 - [x] `P3` `UI` | Allow the window to be a milky glass. Add also touchgrass.toml switch option for: setup, end of day, timer and overtime state. | Note: still not working on X11...
 - [x] `P3` `UI` | have themes (e.g. dark and light themes)
 - [x] `P2` `BUG` | The docs do no longer show the background image.

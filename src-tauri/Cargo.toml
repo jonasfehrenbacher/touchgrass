@@ -26,3 +26,6 @@ chrono = { version = "0.4", default-features = false, features = ["clock"] }
 # can shrink to small content (e.g. the timer pill). Must match Tauri's gtk.
 [target.'cfg(target_os = "linux")'.dependencies]
 gtk = "0.18"
+
+[target.'cfg(target_os = "windows")'.dependencies]
+winreg = "0.10"
