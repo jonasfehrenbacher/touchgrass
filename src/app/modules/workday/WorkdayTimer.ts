@@ -3,7 +3,7 @@
  */
 import type { TimerStateConfig, TimerTierConfig } from "../../config";
 import { CountdownTimer } from "../../../core/time/CountdownTimer";
-import { Duration } from "../../../core/time/Duration";
+import type { Duration } from "../../../core/time/Duration";
 import { Workday } from "./Workday";
 
 /**

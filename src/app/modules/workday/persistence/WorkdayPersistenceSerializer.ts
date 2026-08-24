@@ -4,7 +4,7 @@
 import { Workday, type WorkdayData } from "../Workday";
 
 /**
- * Serializes workday state using the persisted field names defined by the spec.
+ * Serializes the active workday with a single source of truth for timing.
  */
 export class WorkdayPersistenceSerializer
 {
@@ -42,23 +42,16 @@ export class WorkdayPersistenceSerializer
         const workdayData = data as WorkdayData;
 
         if (
-            workdayData.active !== true ||
-            !Number.isFinite(workdayData.duration) ||
-            workdayData.duration <= 0 ||
             typeof workdayData.start_time !== "string" ||
-            typeof workdayData.end_time !== "string"
+            !Number.isFinite(workdayData.duration_seconds) ||
+            workdayData.duration_seconds <= 0
         ) {
             return false;
         }
 
         const startTime = new Date(workdayData.start_time);
-        const endTime = new Date(workdayData.end_time);
 
-        return (
-            this.isValidDate(startTime) &&
-            this.isValidDate(endTime) &&
-            endTime.getTime() > startTime.getTime()
-        );
+        return this.isValidDate(startTime);
     }
 
     private isValidDate(value: Date): boolean {

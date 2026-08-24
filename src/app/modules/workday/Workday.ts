@@ -16,17 +16,7 @@ export interface WorkdayData {
     /**
      * Planned workday duration in seconds.
      */
-    duration: number;
-
-    /**
-     * ISO timestamp for when the workday ends.
-     */
-    end_time: string;
-
-    /**
-     * Whether this data represents an active workday.
-     */
-    active: boolean;
+    duration_seconds: number;
 }
 
 /**
@@ -45,13 +35,9 @@ export class Workday
      * Starts a new active workday from a start time and planned duration.
      */
     static start(startTime: Date, duration: Duration): Workday {
-        const timer = new CountdownTimer(duration, startTime);
-
         return new Workday({
             start_time: startTime.toISOString(),
-            duration: duration.asSeconds(),
-            end_time: timer.getEndTime().toISOString(),
-            active: true,
+            duration_seconds: duration.asSeconds(),
         });
     }
 
@@ -66,31 +52,14 @@ export class Workday
      * Returns the planned workday duration.
      */
     get duration(): Duration {
-        return Duration.seconds(this.data.duration);
+        return Duration.seconds(this.data.duration_seconds);
     }
 
     /**
-     * Returns the absolute end time.
+     * Returns the absolute end time calculated from the stored start and duration.
      */
     get endTime(): Date {
-        return new Date(this.data.end_time);
-    }
-
-    /**
-     * Returns whether the workday is active.
-     */
-    get active(): boolean {
-        return this.data.active;
-    }
-
-    /**
-     * Returns a copy of this workday marked as finished.
-     */
-    finish(): Workday {
-        return new Workday({
-            ...this.data,
-            active: false,
-        });
+        return new CountdownTimer(this.duration, this.startTime).getEndTime();
     }
 
     /**
@@ -102,22 +71,13 @@ export class Workday
 
     private assertValidData(data: WorkdayData): void {
         const startTime = new Date(data.start_time);
-        const endTime = new Date(data.end_time);
 
         if (!this.isValidDate(startTime)) {
             throw new Error("workday.start_time must be a valid date.");
         }
 
-        if (!Number.isFinite(data.duration) || data.duration <= 0) {
-            throw new Error("workday.duration must be greater than zero.");
-        }
-
-        if (!this.isValidDate(endTime)) {
-            throw new Error("workday.end_time must be a valid date.");
-        }
-
-        if (endTime.getTime() <= startTime.getTime()) {
-            throw new Error("workday.end_time must be after workday.start_time.");
+        if (!Number.isFinite(data.duration_seconds) || data.duration_seconds <= 0) {
+            throw new Error("workday.duration_seconds must be greater than zero.");
         }
     }
 

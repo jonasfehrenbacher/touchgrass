@@ -377,7 +377,7 @@ export class WorkdaySession
     async restore(now = new Date()): Promise<WorkdaySessionRenderState> {
         const restoredWorkday = await this.persistence.load();
 
-        if (!restoredWorkday?.active) {
+        if (!restoredWorkday) {
             return this.machine.render(now);
         }
 
