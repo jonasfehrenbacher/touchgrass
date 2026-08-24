@@ -16,6 +16,10 @@
 
 ## In work
 
+- [ ] `P1` `BUG` | App terminates automatically after 1 to 10 minutes and terminates afterwards when it is started again.
+- [ ] `P3` `UI` | Allow the window to be a milky glass. Add also touchgrass.toml switch option.
+- [ ] `P1` `UI` | Allow timer and overtiem state to be draggable with mouse (like teh other states are). The button must retain its click event.
+- [ ] `P2` `BUG` | The docs do no longer show the background image.
 
 ---
 
