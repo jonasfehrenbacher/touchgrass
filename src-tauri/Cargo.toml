@@ -20,6 +20,7 @@ tauri-plugin-store = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 toml = "0.8"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
 
 # Used to relax WebKitGTK's minimum window-size request so the frameless window
 # can shrink to small content (e.g. the timer pill). Must match Tauri's gtk.

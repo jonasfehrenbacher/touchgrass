@@ -17,19 +17,19 @@
 
 ## In work
 
-- [ ] `P1` `BUG` | App crashes with error: "Bail out! Gdk:ERROR:../../../gdk/x11/gdkdisplay-x11.c:2867:gdk_x11_display_error_trap_pop_internal: assertion failed: (trap->end_sequence == 0) ** Gdk:ERROR:../../../gdk/x11/gdkdisplay-x11.c:2867:gdk_x11_display_error_trap_pop_internal: assertion failed: (trap->end_sequence == 0)"
-- [ ] `P1` `BUG` | Log file spams `timestamp_unix_ms=1787561074936 level=DEBUG category=window message="Fitting window to content." details="{'mode':'overlay','width':94,'height':29}"`, but the window size should not change while inside teh timer and overtime state. It always shows "HH:MM:SS".
-- [ ] `P2` `BUG` | White rectangle artifacte is rendered in teh small tiemr pill.
 - [ ] `P1` `LOG` | `timestamp_unix_ms=1787559174196 level=INFO category=startup message="touchgrass backend setup started."` => `[Aug 22 11:01:23] [INFO] [startup] touchgrass backend setup started.`
-- [ ] `P1` `UI` | Allow timer and overtime state to be draggable with mouse (like teh other states are). The button must retain its click event.
+- [ ] `P1` `BUG` | timer and overtime are rendered shortly on a different position and then snap to the defined position (e.g. bottom-left). Is it possible to directly render them in teh right position?
 - [ ] `P2` `BUG` | The docs do no longer show the background image.
 - [ ] `P3` `UI` | Allow the window to be a milky glass. Add also touchgrass.toml switch option for: setup, end of day, timer and overtime state.
-- [ ] `P2` `UI` | timer and overtime are rendered shortly on a different position and then snap to the defined position (e.g. bottom-left). Is it possible to directly render them in teh right position?
 
 ---
 
 ::: details Done
 
+- [x] `P1` `UI` | Allow timer and overtime state to be draggable with mouse (like teh other states are). The button must retain its click event.
+- [x] `P1` `BUG` | App crashes with error: "Bail out! Gdk:ERROR:../../../gdk/x11/gdkdisplay-x11.c:2867:gdk_x11_display_error_trap_pop_internal: assertion failed: (trap->end_sequence == 0) ** Gdk:ERROR:../../../gdk/x11/gdkdisplay-x11.c:2867:gdk_x11_display_error_trap_pop_internal: assertion failed: (trap->end_sequence == 0)"
+- [x] `P1` `BUG` | Log file spams `timestamp_unix_ms=1787561074936 level=DEBUG category=window message="Fitting window to content." details="{'mode':'overlay','width':94,'height':29}"`, but the window size should not change while inside teh timer and overtime state. It always shows "HH:MM:SS".
+- [x] `P2` `BUG` | White rectangle artifacte is rendered in teh small tiemr pill.
 - [x] `P1` `CONFIG` | Install config to `~/.config/com.fehrenworks.touchgrass/touchgrass.toml`
 - [x] `P1` `BUG` | If I opened early finish view and clicked on "Continue workday" then after the timer hit 0 no end of day view is dispalyed and state goes directly to overtime. End of day must be displayed when timer hits 0.
 - [x] `P2` `UI` | Show error popup.

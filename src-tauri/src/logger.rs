@@ -3,24 +3,13 @@
 //! The Rust side owns file output so frontend and backend errors end up in the
 //! same app-data location without exposing filesystem details to the webview.
 
-use serde::Serialize;
+use chrono::Local;
 use std::{
     fs::{self, OpenOptions},
     io::Write,
     path::PathBuf,
-    time::{SystemTime, UNIX_EPOCH},
 };
 use tauri::{AppHandle, Manager};
-
-/// A single frontend-visible log record.
-#[derive(Debug, Serialize)]
-pub struct LogEntry {
-    pub timestamp: String,
-    pub level: String,
-    pub category: String,
-    pub message: String,
-    pub details: Option<String>,
-}
 
 /// File-backed logger for touchgrass runtime diagnostics.
 pub struct Logger {
@@ -44,7 +33,7 @@ impl Logger {
         })
     }
 
-    /// Writes a single structured line to the log file.
+    /// Writes a single human-readable line to the log file.
     pub fn log(
         &self,
         level: impl AsRef<str>,
@@ -52,22 +41,14 @@ impl Logger {
         message: impl AsRef<str>,
         details: Option<impl AsRef<str>>,
     ) -> Result<(), String> {
-        let entry = LogEntry {
-            timestamp: Self::timestamp(),
-            level: Self::sanitize(level.as_ref()).to_uppercase(),
-            category: Self::sanitize(category.as_ref()),
-            message: Self::sanitize(message.as_ref()),
-            details: details.map(|value| Self::sanitize(value.as_ref())),
-        };
-        let details = entry
-            .details
-            .as_ref()
-            .map(|value| format!(" details=\"{}\"", value))
+        let timestamp = Self::timestamp();
+        let level = Self::sanitize(level.as_ref()).to_uppercase();
+        let category = Self::sanitize(category.as_ref());
+        let message = Self::sanitize(message.as_ref());
+        let details = details
+            .map(|value| format!(" {}", Self::sanitize(value.as_ref())))
             .unwrap_or_default();
-        let line = format!(
-            "timestamp_unix_ms={} level={} category={} message=\"{}\"{}\n",
-            entry.timestamp, entry.level, entry.category, entry.message, details,
-        );
+        let line = format!("[{timestamp}] [{level}] [{category}] {message}{details}\n");
 
         let mut file = OpenOptions::new()
             .create(true)
@@ -85,10 +66,7 @@ impl Logger {
     }
 
     fn timestamp() -> String {
-        match SystemTime::now().duration_since(UNIX_EPOCH) {
-            Ok(duration) => duration.as_millis().to_string(),
-            Err(_) => "0".to_string(),
-        }
+        Local::now().format("%b %-d %H:%M:%S").to_string()
     }
 
     fn sanitize(value: &str) -> String {
