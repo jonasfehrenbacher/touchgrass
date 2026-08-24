@@ -147,13 +147,24 @@ export class WindowPresenter {
             if (this.destroyed) return;
             await this.appWindow.setSize(new LogicalSize(width, height));
             if (this.destroyed) return;
-            await this.placeAt(rect, this.current.position);
+            await this.placeAt(width, height, this.current.position);
+            await this.placeAfterResizeSettles(width, height, this.current.position);
         } catch (error) {
             void Logger.warn('window', 'Failed to size or place window.', error);
         }
     }
 
-    private async placeAt(rect: DOMRect, position: string): Promise<void> {
+    private async placeAfterResizeSettles(width: number, height: number, position: string): Promise<void> {
+        await new Promise((resolve) => window.setTimeout(resolve, 50));
+
+        if (this.destroyed || this.current.position !== position) {
+            return;
+        }
+
+        await this.placeAt(width, height, position);
+    }
+
+    private async placeAt(logicalWidth: number, logicalHeight: number, position: string): Promise<void> {
         const monitor = await currentMonitor();
 
         if (!monitor) {
@@ -161,8 +172,8 @@ export class WindowPresenter {
         }
 
         const scale = monitor.scaleFactor;
-        const width = Math.ceil(rect.width * scale);
-        const height = Math.ceil(rect.height * scale);
+        const width = Math.ceil(logicalWidth * scale);
+        const height = Math.ceil(logicalHeight * scale);
         const margin = Math.round(EDGE_MARGIN * scale);
 
         const left = monitor.position.x + margin;
