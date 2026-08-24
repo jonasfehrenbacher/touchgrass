@@ -19,23 +19,15 @@
 
 - [ ] `P1` `UI` | Allow timer and overtime state to be draggable with mouse (like teh other states are). The button must retain its click event.
 - [ ] `P2` `BUG` | The docs do no longer show the background image.
-- [ ] `P2` `UI` | Show error popup.
-- [ ] `P2` `LOG` | Add file logging. Best target: a log file in the app data dir, for example on Linux under ~/.local/share/com.fehrenworks.touchgrass/logs/. For implementation, tauri-plugin-log is probably the cleanest option because it can capture Rust and frontend logs into one persistent place. For example what could be logged:
-    - config load success/failure
-    - persisted workday load/save/clear
-    - parsed setup values: start time, duration seconds, computed end time
-    - restore decision: running vs overtime vs setup
-    - state transitions
-    - window presentation errors
-    - end-of-day notification/sound errors
-    - Rust panic/backend startup errors
 - [ ] `P3` `UI` | Allow the window to be a milky glass. Add also touchgrass.toml switch option.
-
+- [ ] `P1` `BUG` | If I opened early finish view and clicked on "Continue workday" then after the timer hit 0 no end of day view is dispalyed and state goes directly to overtime. End of day must be displayed when timer hits 0.
 
 ---
 
 ::: details Done
 
+- [x] `P2` `UI` | Show error popup.
+- [x] `P2` `LOG` | Add file logging. Best target: a log file in the app data dir, for example on Linux under ~/.local/share/com.fehrenworks.touchgrass/logs/. For implementation, tauri-plugin-log is probably the cleanest option because it can capture Rust and frontend logs into one persistent place.
 - [x] `P1` `BUG` | App terminates automatically after 1 to 10 minutes and terminates afterwards when it is started again.
 - [x] `P3` `UI` | Instead of `(+1d)` show date
 - [x] `P3` `DOCS` | Use green color instead of purple

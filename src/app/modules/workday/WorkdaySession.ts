@@ -270,15 +270,25 @@ class RunningState extends BaseWorkdayState {
 }
 
 /**
- * End-of-day popup. Shown once on entry; the popup stays until the user
- * dismisses it, which the driver routes into overtime.
+ * End-of-day popup. The same state also presents the early-finish prompt when
+ * opened before zero; only the real end-of-day prompt consumes `endOfDayShown`.
  */
 class EndOfDayState extends BaseWorkdayState {
     readonly status = "endOfDayPrompt" as const;
 
     start(now: Date): void {
-        this.ctx.endOfDayShown = true;
         this.ctx.endOfDayIsEarly = !this.ctx.hasWorkdayEnded(now);
+
+        if (!this.ctx.endOfDayIsEarly) {
+            this.ctx.endOfDayShown = true;
+        }
+    }
+
+    update(now: Date): void {
+        if (this.ctx.endOfDayIsEarly && this.ctx.hasWorkdayEnded(now)) {
+            this.ctx.endOfDayIsEarly = false;
+            this.ctx.endOfDayShown = true;
+        }
     }
 
     render(now: Date): WorkdaySessionRenderState {

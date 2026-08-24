@@ -41,6 +41,10 @@ This uses **VitePress** which can combine:
 
 VitePress is installed via npm and its data lies in this project in `docs/vitepress`.
 
+## App files
+
+- Storage in linux: `~/.local/share/com.fehrenworks.touchgrass`
+
 ## See also
 
 - [Tech Stack](docs/vitepress/tech-stack/index.md)

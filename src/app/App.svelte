@@ -44,8 +44,6 @@
         };
     }
 
-    const endOfDayStatuses: WorkdaySessionStatus[] = ["endOfDayPrompt", "overtime"];
-
     let config: AppConfig | null = null;
     let session: WorkdaySession | null = null;
     let renderState: WorkdaySessionRenderState = WorkdaySession.initialRenderState();
@@ -57,18 +55,21 @@
     $: isTimerScreen = timerScreenStatuses.includes(renderState.status);
 
     // Fire the native end-of-day effects once, the first time the session reaches
-    // an end-of-day state, and re-arm when it returns to setup.
+    // the actual end of day, and re-arm when it returns to setup.
     $: if (config) {
-        handleEndOfDayEffects(renderState.status, config);
+        handleEndOfDayEffects(renderState, config);
     }
 
-    function handleEndOfDayEffects(status: WorkdaySessionStatus, loadedConfig: AppConfig): void {
-        if (endOfDayStatuses.includes(status)) {
+    function handleEndOfDayEffects(state: WorkdaySessionRenderState, loadedConfig: AppConfig): void {
+        const hasReachedEndOfDay = state.status === "overtime"
+            || (state.status === "endOfDayPrompt" && !state.endOfDayIsEarly);
+
+        if (hasReachedEndOfDay) {
             if (!endOfDayNotified) {
                 endOfDayNotified = true;
                 void EndOfDayEffects.trigger(loadedConfig);
             }
-        } else if (status === "setup") {
+        } else if (state.status === "setup") {
             endOfDayNotified = false;
         }
     }
