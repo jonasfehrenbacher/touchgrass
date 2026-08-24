@@ -1,6 +1,6 @@
 [package]
 name = "touchgrass"
-version = "1.0.0"
+version = "1.1.0"
 description = "A lightweight desktop app that helps users stop working when their workday ends."
 authors = ["touchgrass contributors"]
 edition = "2021"
