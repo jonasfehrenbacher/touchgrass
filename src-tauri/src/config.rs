@@ -60,6 +60,13 @@ impl Defaults {
     const TIMER_SHOW_SECONDS: bool = true;
     const TIMER_MILKY_GLASS: bool = true;
     const TIMER_BACKGROUND_COLOR: &'static str = "rgba(18, 18, 18, 0.94)";
+    const TIMER_GRASS_BORDER_ENABLED: bool = true;
+    const TIMER_GRASS_BORDER_ICON_SIZE: i64 = 32;
+    const TIMER_GRASS_BORDER_MAX_ICONS: i64 = 96;
+    const TIMER_GRASS_BORDER_MONITORS: &'static str = "main";
+    const TIMER_GRASS_BORDER_GENERATION_PATTERN: &'static str = "ordered";
+    const TIMER_GRASS_BORDER_FADE_IN: bool = true;
+    const TIMER_GRASS_BORDER_FADE_IN_DURATION_MS: i64 = 600;
     const WORKING_MIN_REMAINING_RATIO: Option<f64> = Some(0.5);
     const WORKING_TEXT_COLOR: &'static str = "rgba(0, 200, 83, 1)";
     const ENDING_MIN_REMAINING_RATIO: Option<f64> = Some(0.0);
@@ -294,6 +301,8 @@ pub struct TimerStateConfig {
     pub milky_glass: bool,
     /// Timer background color as a CSS `rgba(...)`, `#RRGGBB`, or `#RRGGBBAA` color.
     pub background_color: String,
+    /// Border grass visual indicator driven by workday progress.
+    pub grass_border: GrassBorderConfig,
     /// Countdown color tiers, ordered as authored but selected by ratio.
     pub tiers: Vec<TimerTierConfig>,
 }
@@ -307,6 +316,7 @@ impl Default for TimerStateConfig {
             show_seconds: Defaults::TIMER_SHOW_SECONDS,
             milky_glass: Defaults::TIMER_MILKY_GLASS,
             background_color: Defaults::TIMER_BACKGROUND_COLOR.to_string(),
+            grass_border: GrassBorderConfig::default(),
             tiers: vec![
                 TimerTierConfig {
                     min_remaining_ratio: Defaults::WORKING_MIN_REMAINING_RATIO,
@@ -317,6 +327,48 @@ impl Default for TimerStateConfig {
                     text_color: Defaults::ENDING_TEXT_COLOR.to_string(),
                 },
             ],
+        }
+    }
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(default, rename_all(serialize = "camelCase"))]
+/// Desktop border grass indicator configuration.
+pub struct GrassBorderConfig {
+    /// Whether grass border overlay windows should be shown while the timer runs.
+    pub enabled: bool,
+    /// Screen borders that should receive grass icons.
+    pub borders: Vec<String>,
+    /// Whether grass should appear on the main monitor or all connected monitors.
+    pub monitors: String,
+    /// Icon size in logical pixels.
+    pub icon_size: i64,
+    /// Maximum number of grass icons shown at full progress.
+    pub max_icons: i64,
+    /// Slot generation pattern used when revealing grass icons.
+    pub generation_pattern: String,
+    /// Whether newly revealed grass icons should fade in.
+    pub fade_in: bool,
+    /// Fade-in duration in milliseconds.
+    pub fade_in_duration_ms: i64,
+}
+
+impl Default for GrassBorderConfig {
+    fn default() -> Self {
+        Self {
+            enabled: Defaults::TIMER_GRASS_BORDER_ENABLED,
+            borders: vec![
+                "left".to_string(),
+                "top".to_string(),
+                "right".to_string(),
+                "bottom".to_string(),
+            ],
+            monitors: Defaults::TIMER_GRASS_BORDER_MONITORS.to_string(),
+            icon_size: Defaults::TIMER_GRASS_BORDER_ICON_SIZE,
+            max_icons: Defaults::TIMER_GRASS_BORDER_MAX_ICONS,
+            generation_pattern: Defaults::TIMER_GRASS_BORDER_GENERATION_PATTERN.to_string(),
+            fade_in: Defaults::TIMER_GRASS_BORDER_FADE_IN,
+            fade_in_duration_ms: Defaults::TIMER_GRASS_BORDER_FADE_IN_DURATION_MS,
         }
     }
 }
@@ -717,6 +769,7 @@ impl ConfigLoader {
 
     fn validate_timer(config: &TimerStateConfig) -> Result<(), String> {
         Self::validate_css_color("state.timer.background_color", &config.background_color)?;
+        Self::validate_grass_border(&config.grass_border)?;
 
         if config.tiers.is_empty() {
             return Err("state.timer.tiers must define at least one tier.".to_string());
@@ -724,6 +777,72 @@ impl ConfigLoader {
 
         for (index, tier) in config.tiers.iter().enumerate() {
             Self::validate_tier(&format!("state.timer.tiers[{index}]"), tier)?;
+        }
+
+        Ok(())
+    }
+
+    fn validate_grass_border(config: &GrassBorderConfig) -> Result<(), String> {
+        const VALID_BORDERS: [&str; 4] = ["left", "top", "right", "bottom"];
+        const VALID_MONITORS: [&str; 2] = ["main", "all"];
+        const VALID_GENERATION_PATTERNS: [&str; 8] = [
+            "ordered",
+            "random",
+            "random_alternating_borders",
+            "random_exponential",
+            "center_out",
+            "corners_in",
+            "balanced",
+            "clustered",
+        ];
+
+        if config.icon_size <= 0 {
+            return Err("state.timer.grass_border.icon_size must be greater than zero.".to_string());
+        }
+
+        if config.max_icons <= 0 {
+            return Err("state.timer.grass_border.max_icons must be greater than zero.".to_string());
+        }
+
+        if config.fade_in_duration_ms < 0 {
+            return Err(
+                "state.timer.grass_border.fade_in_duration_ms must be zero or greater.".to_string(),
+            );
+        }
+
+        if config.borders.is_empty() {
+            return Err("state.timer.grass_border.borders must define at least one border.".to_string());
+        }
+
+        let mut seen_borders: Vec<&str> = Vec::new();
+        for border in &config.borders {
+            let border = border.as_str();
+
+            if !VALID_BORDERS.contains(&border) {
+                return Err(format!(
+                    "state.timer.grass_border.borders contains invalid border '{border}'. Expected one of: left, top, right, bottom."
+                ));
+            }
+
+            if seen_borders.contains(&border) {
+                return Err(format!(
+                    "state.timer.grass_border.borders contains duplicate border '{border}'."
+                ));
+            }
+
+            seen_borders.push(border);
+        }
+
+        if !VALID_MONITORS.contains(&config.monitors.as_str()) {
+            return Err(
+                "state.timer.grass_border.monitors must be either 'main' or 'all'.".to_string(),
+            );
+        }
+
+        if !VALID_GENERATION_PATTERNS.contains(&config.generation_pattern.as_str()) {
+            return Err(
+                "state.timer.grass_border.generation_pattern must be one of: ordered, random, random_alternating_borders, random_exponential, center_out, corners_in, balanced, clustered.".to_string(),
+            );
         }
 
         Ok(())

@@ -2,7 +2,7 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
   "description": "Default desktop permissions for touchgrass.",
-  "windows": ["main", "touchgrass-mirror-*"],
+  "windows": ["main", "touchgrass-mirror-*", "touchgrass-grass-*"],
   "permissions": [
     "core:default",
     "notification:default",
@@ -15,6 +15,7 @@
     "core:window:allow-set-position",
     "core:window:allow-set-always-on-top",
     "core:window:allow-set-skip-taskbar",
+    "core:window:allow-set-ignore-cursor-events",
     "core:window:allow-set-effects",
     "core:window:allow-center",
     "core:window:allow-current-monitor",

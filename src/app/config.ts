@@ -50,7 +50,31 @@ export interface TimerStateConfig extends StateThemeConfig {
     showSeconds: boolean;
     milkyGlass: boolean;
     backgroundColor: string;
+    grassBorder: GrassBorderConfig;
     tiers: TimerTierConfig[];
+}
+
+export type GrassBorderEdge = "left" | "top" | "right" | "bottom";
+export type GrassBorderMonitorMode = "main" | "all";
+export type GrassBorderGenerationPattern =
+    | "ordered"
+    | "random"
+    | "random_alternating_borders"
+    | "random_exponential"
+    | "center_out"
+    | "corners_in"
+    | "balanced"
+    | "clustered";
+
+export interface GrassBorderConfig {
+    enabled: boolean;
+    borders: GrassBorderEdge[];
+    monitors: GrassBorderMonitorMode;
+    iconSize: number;
+    maxIcons: number;
+    generationPattern: GrassBorderGenerationPattern;
+    fadeIn: boolean;
+    fadeInDurationMs: number;
 }
 
 export interface TimerTierConfig {
@@ -168,6 +192,16 @@ export class ConfigLoader {
                 showSeconds: true,
                 milkyGlass: true,
                 backgroundColor: 'rgba(18, 18, 18, 0.94)',
+                grassBorder: {
+                    enabled: true,
+                    borders: ['left', 'top', 'right', 'bottom'],
+                    monitors: 'main',
+                    iconSize: 32,
+                    maxIcons: 96,
+                    generationPattern: 'ordered',
+                    fadeIn: true,
+                    fadeInDurationMs: 600,
+                },
                 tiers: [
                     { minRemainingRatio: 0.5, textColor: 'rgba(0, 200, 83, 1)' },
                     { minRemainingRatio: 0.0, textColor: 'rgba(255, 152, 0, 1)' },

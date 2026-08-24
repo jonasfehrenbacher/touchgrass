@@ -36,6 +36,8 @@ export interface WorkdaySessionRenderState {
     overtimeDisplayValue: string;
     timerTextColor: string;
     timerBackgroundColor: string;
+    timerProgressRatio: number;
+    timerGenerationSeed: number;
     endOfDayVisible: boolean;
     endOfDayIsEarly: boolean;
 }
@@ -187,6 +189,8 @@ class SessionContext {
             overtimeDisplayValue: "",
             timerTextColor: "",
             timerBackgroundColor: this.config.state.timer.backgroundColor,
+            timerProgressRatio: 0,
+            timerGenerationSeed: 0,
             endOfDayVisible: false,
             endOfDayIsEarly: false,
         };
@@ -210,6 +214,8 @@ class SessionContext {
             timerDisplayValue: this.formatter.format(timer.getRemainingTime(now), this.showSeconds, false, false),
             ...this.summaryRender(now),
             timerTextColor: tier.textColor,
+            timerProgressRatio: this.elapsedRatio(now),
+            timerGenerationSeed: this.generationSeed(),
         };
     }
 
@@ -233,6 +239,8 @@ class SessionContext {
             ...this.summaryRender(now),
             timerTextColor: this.config.state.overtime.textColor,
             timerBackgroundColor: this.config.state.overtime.backgroundColor,
+            timerProgressRatio: 1,
+            timerGenerationSeed: this.generationSeed(),
         };
     }
 
@@ -265,6 +273,21 @@ class SessionContext {
         }
 
         return Duration.milliseconds(Math.max(0, now.getTime() - this.workday.startTime.getTime()));
+    }
+
+    private elapsedRatio(now: Date): number {
+        if (!this.workday) {
+            return 0;
+        }
+
+        const elapsedSeconds = this.elapsedTime(now).asSeconds();
+        const durationSeconds = this.workday.duration.asSeconds();
+
+        return Math.min(1, Math.max(0, elapsedSeconds / durationSeconds));
+    }
+
+    private generationSeed(): number {
+        return this.workday?.startTime.getTime() ?? 0;
     }
 
     private get showSeconds(): boolean {
@@ -435,6 +458,8 @@ export class WorkdaySession
             overtimeDisplayValue: "",
             timerTextColor: "",
             timerBackgroundColor: "",
+            timerProgressRatio: 0,
+            timerGenerationSeed: 0,
             endOfDayVisible: false,
             endOfDayIsEarly: false,
         };

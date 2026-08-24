@@ -57,6 +57,26 @@ show_seconds = true
 milky_glass = true
 background_color = "rgba(18, 18, 18, 0.94)"
 
+[state.timer.grass_border]
+# Draw grass icons along the screen border as the workday progresses.
+enabled = true
+# Screen borders that receive grass icons. Valid values: left, top, right, bottom.
+borders = ["left", "top", "right", "bottom"]
+# Where the border grass appears. Valid values: main, all.
+monitors = "main"
+# Grass icon size in logical pixels.
+icon_size = 32
+# Maximum number of grass icons shown at full progress.
+max_icons = 96
+# How grass positions are revealed.
+# Valid values: ordered, random, random_alternating_borders, random_exponential,
+# center_out, corners_in, balanced, clustered.
+generation_pattern = "corners_in"
+# Whether newly revealed grass icons should fade in instead of popping in.
+fade_in = true
+# Fade-in duration in milliseconds.
+fade_in_duration_ms = 600
+
 # Countdown color tiers, selected by remaining-time ratio while counting down.
 # The tier with the highest min_remaining_ratio at or below the current remaining
 # ratio wins. Add as many as you like; if none match, the lowest tier is used.

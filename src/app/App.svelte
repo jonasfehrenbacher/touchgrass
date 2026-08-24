@@ -5,6 +5,13 @@
     import { ConfigLoader, DEFAULT_THEME, resolveStateTheme, type AppConfig, type StateThemeConfig, type ThemeConfig } from "./config";
     import { EndOfDayEffects } from "./desktop/EndOfDayEffects";
     import {
+        GrassBorderCoordinator,
+        GRASS_BORDER_STATE_EVENT,
+        GRASS_BORDER_WINDOW_QUERY,
+        GRASS_BORDER_WINDOW_VALUE,
+        type GrassBorderState,
+    } from "./desktop/GrassBorderCoordinator";
+    import {
         TimerMirrorCoordinator,
         TIMER_MIRROR_STATE_EVENT,
         TIMER_MIRROR_WINDOW_QUERY,
@@ -24,6 +31,7 @@
     import EarlyFinishView from "./views/default/EarlyFinishView.svelte";
     import EndOfDayView from "./views/default/EndOfDayView.svelte";
     import ErrorPopup from "./views/default/ErrorPopup.svelte";
+    import GrassBorderView from "./views/default/GrassBorderView.svelte";
     import OvertimeView from "./views/default/OvertimeView.svelte";
     import RunTimerView from "./views/default/RunTimerView.svelte";
     import SetupView from "./views/default/SetupView.svelte";
@@ -39,12 +47,18 @@
     const isTauriAvailable = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
     const isTimerMirrorWindow = new URLSearchParams(window.location.search).get(TIMER_MIRROR_WINDOW_QUERY)
         === TIMER_MIRROR_WINDOW_VALUE;
+    const isGrassBorderWindow = new URLSearchParams(window.location.search).get(GRASS_BORDER_WINDOW_QUERY)
+        === GRASS_BORDER_WINDOW_VALUE;
+    const isAuxiliaryWindow = isTimerMirrorWindow || isGrassBorderWindow;
     const persistence: WorkdayPersistence = isTauriAvailable
         ? new TauriStoreWorkdayPersistence()
         : new LocalStorageWorkdayPersistence();
     const timerScreenStatuses: WorkdaySessionStatus[] = ["running", "endOfDayPrompt", "overtime"];
-    const timerMirrorCoordinator = isTauriAvailable && !isTimerMirrorWindow
+    const timerMirrorCoordinator = isTauriAvailable && !isAuxiliaryWindow
         ? new TimerMirrorCoordinator()
+        : null;
+    const grassBorderCoordinator = isTauriAvailable && !isAuxiliaryWindow
+        ? new GrassBorderCoordinator()
         : null;
 
     // Dev-only helper: run `touchgrass.reset()` in the webview console to clear the
@@ -64,7 +78,9 @@
     let endOfDayNotified = false;
     let appError: AppErrorState | null = null;
     let mirrorState: TimerMirrorState | null = null;
+    let grassBorderState: GrassBorderState | null = null;
     let stopTimerMirrorListener: (() => void) | null = null;
+    let stopGrassBorderListener: (() => void) | null = null;
 
     // Svelte reruns this reactive statement whenever renderState.status changes.
     $: isTimerScreen = timerScreenStatuses.includes(renderState.status);
@@ -80,6 +96,10 @@
             ? stateTheme(config.state.overtime)
             : stateTheme(config.state.timer);
         void timerMirrorCoordinator.sync(renderState, config, mirrorTheme);
+    }
+
+    $: if (config && grassBorderCoordinator) {
+        void grassBorderCoordinator.sync(renderState, config, stateTheme(config.state.timer));
     }
 
     function handleEndOfDayEffects(state: WorkdaySessionRenderState, loadedConfig: AppConfig): void {
@@ -117,6 +137,16 @@
             return;
         }
 
+        if (isGrassBorderWindow) {
+            stopGrassBorderListener = await getCurrentWindow().listen<GrassBorderState>(
+                GRASS_BORDER_STATE_EVENT,
+                (event: TauriEvent<GrassBorderState>) => {
+                    grassBorderState = event.payload;
+                },
+            );
+            return;
+        }
+
         try {
             await Logger.info("startup", "Loading configuration.");
             config = await ConfigLoader.load();
@@ -142,7 +172,9 @@
     onDestroy(() => {
         stopTimerUpdates();
         stopTimerMirrorListener?.();
+        stopGrassBorderListener?.();
         void timerMirrorCoordinator?.destroy();
+        void grassBorderCoordinator?.destroy();
     });
 
     // The session's `closed` state is terminal but platform-agnostic: it cannot
@@ -292,7 +324,21 @@
     }
 </script>
 
-{#if isTimerMirrorWindow}
+{#if isGrassBorderWindow}
+    {#if grassBorderState}
+        <GrassBorderView
+            progressRatio={grassBorderState.progressRatio}
+            borders={grassBorderState.borders}
+            iconColor={grassBorderState.iconColor}
+            iconSize={grassBorderState.iconSize}
+            maxIcons={grassBorderState.maxIcons}
+            generationPattern={grassBorderState.generationPattern}
+            generationSeed={grassBorderState.generationSeed}
+            fadeIn={grassBorderState.fadeIn}
+            fadeInDurationMs={grassBorderState.fadeInDurationMs}
+        />
+    {/if}
+{:else if isTimerMirrorWindow}
     {#if mirrorState?.status === "overtime"}
         <OvertimeView
             displayValue={mirrorState.displayValue}
