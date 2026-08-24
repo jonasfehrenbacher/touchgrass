@@ -17,6 +17,7 @@ const en = {
     },
     setup: {
         title: "Start your workday",
+        description: "Your workday has an end. touchgrass makes sure you notice it.",
         startTimeLabel: "Start time",
         startTimeGroupLabel: "Start time",
         currentTimeOption: "Current time",
@@ -81,6 +82,7 @@ const de: AppTranslations = {
     },
     setup: {
         title: "Arbeitstag starten",
+        description: "Your workday has an end. touchgrass makes sure you notice it.",
         startTimeLabel: "Startzeit",
         startTimeGroupLabel: "Startzeit",
         currentTimeOption: "Aktuelle Zeit",

@@ -104,6 +104,7 @@
     >
         <p class="setup__eyebrow"><GrassIcon size={14} color={theme.primaryColor} />touchgrass</p>
         <h1 id="setup-title" class="setup__title">{translations.title}</h1>
+        <p class="setup__description">{translations.description}</p>
 
         {#if error}
             <p class="setup__error">{error}</p>
@@ -204,9 +205,16 @@
     }
 
     .setup__title {
-        margin: 0 0 24px;
+        margin: 0 0 8px;
         font-size: 1.4rem;
         font-weight: 700;
+    }
+
+    .setup__description {
+        margin: 0 0 24px;
+        color: var(--setup-muted-text-color);
+        font-size: 0.92rem;
+        line-height: 1.4;
     }
 
     .setup__error {
