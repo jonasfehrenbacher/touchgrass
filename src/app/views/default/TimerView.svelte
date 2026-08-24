@@ -2,6 +2,7 @@
     // Generic timer overlay: a corner-placed pill sized exactly to its content.
     // Concrete states (running / overtime) wrap this and supply their own colors,
     // window chrome, and styling variant.
+    import { WindowDrag } from "../../desktop/WindowDrag";
     import { WindowPresenter } from "../../desktop/WindowPresenter";
 
     export let displayValue = "";
@@ -10,6 +11,7 @@
     export let overlayPosition = "bottom-left";
     export let alwaysOnTop = true;
     export let compact = false;
+    export let valueWidth = "8.75ch";
     export let onClick: (() => void) | undefined = undefined;
 </script>
 
@@ -17,6 +19,7 @@
     class="timer"
     class:timer--compact={compact}
     use:WindowPresenter.present={{ mode: "overlay", position: overlayPosition, alwaysOnTop }}
+    style:--timer-value-width={valueWidth}
     data-tauri-drag-region="deep"
 >
     {#if onClick}
@@ -26,7 +29,7 @@
             style:background-color={backgroundColor}
             style:color={textColor}
             title="Click to finish workday."
-            onclick={onClick}
+            use:WindowDrag.clickable={{ onClick }}
         >
             {displayValue}
         </button>
@@ -61,8 +64,11 @@
         font-weight: 500;
         letter-spacing: 0.06em;
         line-height: 1;
+        box-sizing: content-box;
+        width: var(--timer-value-width);
         padding: 6px 14px;
         border-radius: 999px;
+        text-align: center;
         white-space: nowrap;
         /* Slim modern pill: hairline edge + soft depth, colors from config. */
         border: 1px solid rgba(255, 255, 255, 0.08);

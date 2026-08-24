@@ -18,5 +18,6 @@
     {overlayPosition}
     {alwaysOnTop}
     {onClick}
+    valueWidth="10ch"
     compact
 />

@@ -11,7 +11,7 @@
  * Placement (`position`) and whether the window floats above others
  * (`alwaysOnTop`) are both per-presentation, so each state decides independently.
  *
- * Re-fits on any content size change. No-op outside Tauri so plain-browser dev
+ * Re-fits on content size changes. No-op outside Tauri so plain-browser dev
  * keeps working.
  */
 import {
@@ -32,6 +32,8 @@ const EDGE_MARGIN = 16;
 export class WindowPresenter {
     private destroyed = false;
     private current: WindowPresentation;
+    private applyingSizeAndPlace = false;
+    private sizeAndPlaceQueued = false;
     private readonly appWindow = getCurrentWindow();
     private readonly observer: ResizeObserver;
 
@@ -40,7 +42,7 @@ export class WindowPresenter {
         presentation: WindowPresentation,
     ) {
         this.current = presentation;
-        this.observer = new ResizeObserver(() => void this.applySizeAndPlace());
+        this.observer = new ResizeObserver(() => this.requestSizeAndPlace());
         this.observer.observe(node);
 
         void (async () => {
@@ -79,7 +81,7 @@ export class WindowPresenter {
 
         this.current = next;
         void this.applyChrome();
-        void this.applySizeAndPlace();
+        this.requestSizeAndPlace();
     }
 
     destroy(): void {
@@ -99,7 +101,31 @@ export class WindowPresenter {
         }
     }
 
+    private requestSizeAndPlace(): void {
+        if (this.applyingSizeAndPlace) {
+            this.sizeAndPlaceQueued = true;
+            return;
+        }
+
+        void this.applySizeAndPlace();
+    }
+
     private async applySizeAndPlace(): Promise<void> {
+        if (this.destroyed || this.applyingSizeAndPlace) return;
+
+        this.applyingSizeAndPlace = true;
+
+        try {
+            do {
+                this.sizeAndPlaceQueued = false;
+                await this.applyLatestSizeAndPlace();
+            } while (this.sizeAndPlaceQueued && !this.destroyed);
+        } finally {
+            this.applyingSizeAndPlace = false;
+        }
+    }
+
+    private async applyLatestSizeAndPlace(): Promise<void> {
         if (this.destroyed) return;
 
         const rect = this.node.getBoundingClientRect();
@@ -110,6 +136,7 @@ export class WindowPresenter {
 
         const width = Math.ceil(rect.width);
         const height = Math.ceil(rect.height);
+
         void Logger.debug('window', 'Fitting window to content.', {
             mode: this.current.mode,
             width,
