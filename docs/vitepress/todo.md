@@ -9,6 +9,7 @@
 - [ ] `P3` `DOCS` | In getting-started in the release build show also where the targets are, how to install the app and where to configure it in linux
 - [ ] `P3` `STATE` | make it possible to run the end of day state and overtime state at the same time (see [notes/state-lifecycle-redesign](/notes/state-lifecycle-redesign) "Future").
 - [ ] `P3` `CONFIG` | Add option to display time on all monitors / to mirrow the display. If one item is clicked and end of day opens, then none timer or overtime may be displayed.
+- [ ] `P3` `UI` | Windows shows artifacts on the view edges.
 
 ## Backlog v1.0
 
