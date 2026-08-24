@@ -9,6 +9,7 @@
 
 ## Backlog v1.0
 
+- [ ] `P2` `CONFIG` | Add a in-app option to open the touchgrass.toml config file. With that the user does not need to search for that.
 
 ## In work
 
