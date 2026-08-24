@@ -1,10 +1,12 @@
 # touchgrass runtime configuration.
 #
 # Grouped by concern:
+#   language         — UI language, either "en" or "de"
 #   theme / [themes.*] — reusable visual palettes
 #   [state.*]  — per-state configuration (setup, timer, overtime, end of day)
 #   [system.*] — native integration (autostart, end-of-day effects)
 
+language = "en"
 theme = "dark"
 # States inherit this theme by default. Add `theme = "light"` to any
 # [state.*] section to override that view only.

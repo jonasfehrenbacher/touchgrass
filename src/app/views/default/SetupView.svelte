@@ -4,6 +4,7 @@
     import { SetupInputParser } from "../../modules/workday/SetupInputParser";
     import GrassIcon from "../../components/GrassIcon.svelte";
     import { DEFAULT_THEME, type ThemeConfig } from "../../config";
+    import { translations as appTranslations, type AppTranslations } from "../../i18n/translations";
 
     export let startTime = "";
     export let duration = "";
@@ -13,6 +14,7 @@
     export let position = "center";
     export let alwaysOnTop = false;
     export let milkyGlass = false;
+    export let translations: AppTranslations["setup"] = appTranslations.en.setup;
     export let onStart: ((input: { startTime: string; duration: string }) => void) | undefined = undefined;
     export let onClose: (() => void) | undefined = undefined;
 
@@ -71,7 +73,7 @@
             start.getMonth() !== end.getMonth() ||
             start.getDate() !== end.getDate();
         const suffix = crossesMidnight
-            ? ` (${end.toLocaleDateString("en", { month: "short", day: "numeric" })})`
+            ? ` (${end.toLocaleDateString(translations.dateLocale, { month: "short", day: "numeric" })})`
             : "";
 
         return `${SetupInputParser.formatClockTime(end)}${suffix}`;
@@ -101,7 +103,7 @@
         }}
     >
         <p class="setup__eyebrow"><GrassIcon size={14} color={theme.primaryColor} />touchgrass</p>
-        <h1 id="setup-title" class="setup__title">Start your workday</h1>
+        <h1 id="setup-title" class="setup__title">{translations.title}</h1>
 
         {#if error}
             <p class="setup__error">{error}</p>
@@ -109,8 +111,8 @@
 
         <div class="setup__fields">
             <div class="setup__field">
-                <span class="setup__label">Start time</span>
-                <div class="setup__segment" role="radiogroup" aria-label="Start time">
+                <span class="setup__label">{translations.startTimeLabel}</span>
+                <div class="setup__segment" role="radiogroup" aria-label={translations.startTimeGroupLabel}>
                     <button
                         type="button"
                         class="setup__segment-option"
@@ -120,7 +122,7 @@
                         disabled={disabled}
                         onclick={() => (mode = "current")}
                     >
-                        Current time
+                        {translations.currentTimeOption}
                     </button>
                     <button
                         type="button"
@@ -131,7 +133,7 @@
                         disabled={disabled}
                         onclick={() => (mode = "custom")}
                     >
-                        Custom
+                        {translations.customTimeOption}
                     </button>
                 </div>
                 {#if mode === "custom"}
@@ -139,7 +141,7 @@
                         class="setup__input"
                         type="time"
                         bind:value={draftCustomTime}
-                        aria-label="Custom start time"
+                        aria-label={translations.customStartTimeLabel}
                         required
                         disabled={disabled}
                     />
@@ -147,7 +149,7 @@
             </div>
 
             <label class="setup__field">
-                <span class="setup__label">Work duration</span>
+                <span class="setup__label">{translations.workDurationLabel}</span>
                 <input
                     class="setup__input"
                     type="text"
@@ -160,15 +162,15 @@
             </label>
 
             {#if endPreview}
-                <p class="setup__summary">Session ends at <strong>{endPreview}</strong></p>
+                <p class="setup__summary">{translations.sessionEndsAt} <strong>{endPreview}</strong></p>
             {/if}
         </div>
 
         <div class="setup__actions">
             <button class="setup__button setup__button--secondary" type="button" onclick={onClose}>
-                Close
+                {translations.closeButton}
             </button>
-            <button class="setup__button" type="submit" disabled={disabled}>Start</button>
+            <button class="setup__button" type="submit" disabled={disabled}>{translations.startButton}</button>
         </div>
     </form>
 </main>

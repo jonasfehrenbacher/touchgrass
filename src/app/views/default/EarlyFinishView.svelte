@@ -5,12 +5,14 @@
     import { WindowPresenter } from "../../desktop/WindowPresenter";
     import GrassIcon from "../../components/GrassIcon.svelte";
     import { DEFAULT_THEME, type ThemeConfig } from "../../config";
+    import { translations as appTranslations, type AppTranslations } from "../../i18n/translations";
 
     export let message = "";
     export let theme: ThemeConfig = DEFAULT_THEME;
     export let position = "center";
     export let alwaysOnTop = false;
     export let milkyGlass = false;
+    export let translations: AppTranslations["earlyFinish"] = appTranslations.en.earlyFinish;
     export let workedTime = "";
     export let plannedWorkTime = "";
     export let remainingTime = "";
@@ -30,25 +32,25 @@
         style:--early-finish-border-color={theme.borderColor}
     >
         <span class="early-finish__icon"><GrassIcon size={20} color={theme.primaryColor} /></span>
-        <p class="early-finish__eyebrow">Workday</p>
+        <p class="early-finish__eyebrow">{translations.eyebrow}</p>
         <h2 id="early-finish-title" class="early-finish__title">{message}</h2>
-        <p class="early-finish__description">You still have time left. Do you want to leave early?</p>
+        <p class="early-finish__description">{translations.description}</p>
         <div class="early-finish__metrics">
             <div class="early-finish__metric">
-                <span class="early-finish__metric-label">Working time</span>
+                <span class="early-finish__metric-label">{translations.workingTimeLabel}</span>
                 <strong class="early-finish__metric-value">{workedTime} / {plannedWorkTime}</strong>
             </div>
             <div class="early-finish__metric early-finish__metric--remaining">
-                <span class="early-finish__metric-label">Remaining time</span>
+                <span class="early-finish__metric-label">{translations.remainingTimeLabel}</span>
                 <strong class="early-finish__metric-value">{remainingTime}</strong>
             </div>
         </div>
         <div class="early-finish__actions">
             <button class="early-finish__button early-finish__button--secondary" type="button" onclick={onContinue}>
-                Continue workday
+                {translations.continueButton}
             </button>
             <button class="early-finish__button" type="button" onclick={onFinish}>
-                Finish workday
+                {translations.finishButton}
             </button>
         </div>
     </section>

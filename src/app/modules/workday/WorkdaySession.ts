@@ -1,6 +1,7 @@
 import { BaseState, StateMachine, type State, type StateTransition } from "../../../core/state";
 import { Duration } from "../../../core/time/Duration";
 import type { AppConfig } from "../../config";
+import { I18N } from "../../i18n/I18N";
 import { SetupInputParser } from "./SetupInputParser";
 import { Workday } from "./Workday";
 import { WorkdayTimer } from "./WorkdayTimer";
@@ -100,7 +101,10 @@ class TimerTextFormatter {
 }
 
 class DurationSummaryFormatter {
+    constructor(private readonly i18n: I18N) { }
+
     format(duration: Duration, showSeconds: boolean, roundUp = false): string {
+        const text = this.i18n.translations.workdaySession;
         const wholeSeconds = this.wholeSeconds(duration, showSeconds, roundUp);
         const hours = Math.floor(wholeSeconds / 3600);
         const minutes = Math.floor((wholeSeconds % 3600) / 60);
@@ -108,13 +112,13 @@ class DurationSummaryFormatter {
         const parts: string[] = [];
 
         if (hours > 0) {
-            parts.push(`${hours}h`);
+            parts.push(`${hours}${text.hourUnit}`);
         }
 
-        parts.push(`${minutes} Min`);
+        parts.push(`${minutes} ${text.minuteUnit}`);
 
         if (showSeconds) {
-            parts.push(`${seconds} Sec`);
+            parts.push(`${seconds} ${text.secondUnit}`);
         }
 
         return parts.join(" ");
@@ -156,12 +160,14 @@ class SessionContext {
     endOfDayShown = false;
     endOfDayIsEarly = false;
     private readonly formatter = new TimerTextFormatter();
-    private readonly summaryFormatter = new DurationSummaryFormatter();
+    private readonly summaryFormatter: DurationSummaryFormatter;
 
     constructor(
         readonly config: AppConfig,
         now: Date,
+        readonly i18n: I18N,
     ) {
+        this.summaryFormatter = new DurationSummaryFormatter(i18n);
         this.setupStartTime = SetupInputParser.formatClockTime(now);
         this.setupDuration = SetupInputParser.formatDuration(config.state.setup.defaultDurationSeconds);
     }
@@ -297,6 +303,10 @@ class SessionContext {
     private timer(): WorkdayTimer {
         // Callers guard on `workday` before reaching here.
         return new WorkdayTimer(this.workday as Workday, this.config.state.timer);
+    }
+
+    get translations() {
+        return this.i18n.translations.workdaySession;
     }
 }
 
@@ -472,8 +482,9 @@ export class WorkdaySession
         config: AppConfig,
         private readonly persistence: WorkdayPersistence,
         now = new Date(),
+        i18n = new I18N(config.language),
     ) {
-        this.ctx = new SessionContext(config, now);
+        this.ctx = new SessionContext(config, now, i18n);
 
         const states: Record<WorkdaySessionStatus, WorkdayState> = {
             setup: new SetupState(this.ctx),
@@ -522,17 +533,17 @@ export class WorkdaySession
         const durationSeconds = SetupInputParser.parseDurationSeconds(input.duration);
 
         if (!startTime) {
-            this.ctx.setupError = "Start time must be a valid local time.";
+            this.ctx.setupError = this.ctx.translations.invalidStartTime;
             return this.machine.render(now);
         }
 
         if (!useCurrentTime && SetupInputParser.isPastStartTime(startTime, now)) {
-            this.ctx.setupError = "Start time cannot be in the past.";
+            this.ctx.setupError = this.ctx.translations.pastStartTime;
             return this.machine.render(now);
         }
 
         if (!durationSeconds) {
-            this.ctx.setupError = "Work duration must be HH:MM or HH:MM:SS and greater than zero.";
+            this.ctx.setupError = this.ctx.translations.invalidDuration;
             return this.machine.render(now);
         }
 

@@ -1,29 +1,31 @@
 <script lang="ts">
     import { WindowPresenter } from "../../desktop/WindowPresenter";
+    import { translations as appTranslations, type AppTranslations } from "../../i18n/translations";
 
-    export let title = "touchgrass error";
+    export let title = "";
     export let message = "";
     export let details = "";
     export let position = "center";
     export let alwaysOnTop = true;
+    export let translations: AppTranslations["errorPopup"] = appTranslations.en.errorPopup;
     export let onClose: (() => void) | undefined = undefined;
 </script>
 
 <div class="error-popup" role="dialog" aria-modal="true" aria-labelledby="error-popup-title" data-tauri-drag-region="deep">
     <section class="error-popup__panel" use:WindowPresenter.present={{ mode: "panel", position, alwaysOnTop }}>
-        <p class="error-popup__eyebrow">Error</p>
-        <h1 id="error-popup-title" class="error-popup__title">{title}</h1>
+        <p class="error-popup__eyebrow">{translations.eyebrow}</p>
+        <h1 id="error-popup-title" class="error-popup__title">{title || translations.defaultTitle}</h1>
         <p class="error-popup__message">{message}</p>
 
         {#if details}
             <details class="error-popup__details">
-                <summary class="error-popup__summary">Technical details</summary>
+                <summary class="error-popup__summary">{translations.technicalDetails}</summary>
                 <pre class="error-popup__trace">{details}</pre>
             </details>
         {/if}
 
         <div class="error-popup__actions">
-            <button class="error-popup__button" type="button" onclick={onClose}>Close app</button>
+            <button class="error-popup__button" type="button" onclick={onClose}>{translations.closeButton}</button>
         </div>
     </section>
 </div>

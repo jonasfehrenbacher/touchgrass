@@ -18,6 +18,7 @@
         TIMER_MIRROR_WINDOW_VALUE,
         type TimerMirrorState,
     } from "./desktop/TimerMirrorCoordinator";
+    import { I18N } from "./i18n/I18N";
     import { Logger } from "./Logger";
     import {
         LocalStorageWorkdayPersistence,
@@ -60,6 +61,7 @@
     const grassBorderCoordinator = isTauriAvailable && !isAuxiliaryWindow
         ? new GrassBorderCoordinator()
         : null;
+    const i18n = new I18N();
 
     // Dev-only helper: run `touchgrass.reset()` in the webview console to clear the
     // persisted workday and reload. Stripped from production builds.
@@ -72,6 +74,7 @@
     }
 
     let config: AppConfig | null = null;
+    let activeTranslations = i18n.translations;
     let session: WorkdaySession | null = null;
     let renderState: WorkdaySessionRenderState = WorkdaySession.initialRenderState();
     let timerInterval: number | null = null;
@@ -150,8 +153,10 @@
         try {
             await Logger.info("startup", "Loading configuration.");
             config = await ConfigLoader.load();
+            i18n.setLanguage(config.language);
+            activeTranslations = i18n.translations;
             await Logger.info("startup", "Configuration loaded.");
-            session = new WorkdaySession(config, persistence);
+            session = new WorkdaySession(config, persistence, new Date(), i18n);
             await Logger.info("workday.restore", "Restoring persisted workday.");
             renderState = await session.restore();
             await Logger.info("workday.restore", "Restore completed.", { status: renderState.status });
@@ -161,8 +166,8 @@
             }
         } catch (error) {
             showAppError(
-                "touchgrass could not start",
-                "The app hit an error while loading configuration or restoring the workday.",
+                activeTranslations.app.startupErrorTitle,
+                activeTranslations.app.startupErrorMessage,
                 error,
                 "startup",
             );
@@ -199,7 +204,7 @@
             renderState = WorkdaySession.initialRenderState(
                 renderState.setupStartTime,
                 renderState.setupDuration,
-                "Configuration has not loaded.",
+                activeTranslations.app.configurationMissing,
             );
             return;
         }
@@ -210,8 +215,8 @@
             await Logger.info("workday.start", "Workday start completed.", { status: renderState.status });
         } catch (error) {
             showAppError(
-                "Workday could not start",
-                "The app hit an error while starting or saving the workday.",
+                activeTranslations.app.workdayStartErrorTitle,
+                activeTranslations.app.workdayStartErrorMessage,
                 error,
                 "workday.start",
             );
@@ -234,8 +239,8 @@
             stopTimerUpdates();
         } catch (error) {
             showAppError(
-                "Workday could not finish",
-                "The app hit an error while clearing the saved workday.",
+                activeTranslations.app.workdayFinishErrorTitle,
+                activeTranslations.app.workdayFinishErrorMessage,
                 error,
                 "workday.finish",
             );
@@ -252,8 +257,8 @@
             void Logger.info("workday.end_of_day", "Dismissed end-of-day popup.", { status: renderState.status });
         } catch (error) {
             showAppError(
-                "End-of-day popup failed",
-                "The app hit an error while closing the end-of-day popup.",
+                activeTranslations.app.endOfDayErrorTitle,
+                activeTranslations.app.endOfDayDismissErrorMessage,
                 error,
                 "workday.end_of_day",
             );
@@ -270,8 +275,8 @@
             void Logger.info("workday.end_of_day", "Requested end-of-day popup.", { status: renderState.status });
         } catch (error) {
             showAppError(
-                "End-of-day popup failed",
-                "The app hit an error while opening the end-of-day popup.",
+                activeTranslations.app.endOfDayErrorTitle,
+                activeTranslations.app.endOfDayOpenErrorMessage,
                 error,
                 "workday.end_of_day",
             );
@@ -290,8 +295,8 @@
             } catch (error) {
                 stopTimerUpdates();
                 showAppError(
-                    "Timer failed",
-                    "The app hit an error while updating the timer.",
+                    activeTranslations.app.timerErrorTitle,
+                    activeTranslations.app.timerErrorMessage,
                     error,
                     "workday.timer",
                 );
@@ -367,6 +372,7 @@
         details={appError.details}
         position={config?.state.endOfDay.position ?? "center"}
         alwaysOnTop={config?.state.endOfDay.alwaysOnTop ?? true}
+        translations={activeTranslations.errorPopup}
         onClose={closeApp}
     />
 {:else if renderState.endOfDayVisible && renderState.endOfDayIsEarly && config}
@@ -376,6 +382,7 @@
         position={config.state.endOfDay.position}
         alwaysOnTop={config.state.endOfDay.alwaysOnTop}
         milkyGlass={config.state.endOfDay.milkyGlass}
+        translations={activeTranslations.earlyFinish}
         workedTime={renderState.workedDisplayValue}
         plannedWorkTime={renderState.plannedWorkDisplayValue}
         remainingTime={renderState.remainingDisplayValue}
@@ -389,6 +396,7 @@
         position={config.state.endOfDay.position}
         alwaysOnTop={config.state.endOfDay.alwaysOnTop}
         milkyGlass={config.state.endOfDay.milkyGlass}
+        translations={activeTranslations.endOfDay}
         workedTime={renderState.workedDisplayValue}
         overtime={renderState.overtimeDisplayValue}
         onDismiss={dismissEndOfDay}
@@ -403,6 +411,7 @@
         overlayPosition={config.state.overtime.position}
         alwaysOnTop={config.state.overtime.alwaysOnTop}
         milkyGlass={config.state.overtime.milkyGlass}
+        translations={activeTranslations.timer}
         onClick={requestEndOfDay}
     />
 {:else if isTimerScreen && config}
@@ -414,6 +423,7 @@
         overlayPosition={config.state.timer.position}
         alwaysOnTop={config.state.timer.alwaysOnTop}
         milkyGlass={config.state.timer.milkyGlass}
+        translations={activeTranslations.timer}
         onClick={requestEndOfDay}
     />
 {:else}
@@ -426,6 +436,7 @@
         position={config?.state.setup.position ?? "center"}
         alwaysOnTop={config?.state.setup.alwaysOnTop ?? false}
         milkyGlass={config?.state.setup.milkyGlass ?? false}
+        translations={activeTranslations.setup}
         onStart={startWorkday}
         onClose={closeApp}
     />

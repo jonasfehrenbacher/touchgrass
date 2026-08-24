@@ -5,6 +5,7 @@
     import { WindowDrag } from "../../desktop/WindowDrag";
     import { WindowPresenter } from "../../desktop/WindowPresenter";
     import { DEFAULT_THEME, type ThemeConfig } from "../../config";
+    import { translations as appTranslations, type AppTranslations } from "../../i18n/translations";
 
     export let displayValue = "";
     export let textColor = "";
@@ -15,6 +16,7 @@
     export let milkyGlass = false;
     export let compact = false;
     export let valueWidth = "8.75ch";
+    export let translations: AppTranslations["timer"] = appTranslations.en.timer;
     export let onClick: (() => void) | undefined = undefined;
 </script>
 
@@ -33,7 +35,7 @@
             type="button"
             class="timer__pill timer__pill--clickable"
             style:color={textColor}
-            title="Click to finish workday."
+            title={translations.finishTitle}
             use:WindowDrag.clickable={{ onClick }}
         >
             {displayValue}

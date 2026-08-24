@@ -5,6 +5,7 @@
 //!
 //! Configuration is grouped by concern:
 //!
+//! - `language` selects UI text.
 //! - `state.*` mirrors the app's states (setup, timer, overtime, end of day).
 //! - `system.*` mirrors native integration (autostart, end-of-day effects).
 
@@ -35,6 +36,7 @@ struct Defaults;
 
 impl Defaults {
     const SETUP_DEFAULT_DURATION_SECONDS: i64 = 28800;
+    const LANGUAGE: &'static str = "en";
     const DEFAULT_THEME: &'static str = "dark";
     const THEME_DARK_BACKGROUND_COLOR: &'static str = "rgba(39, 39, 42, 0.95)";
     const THEME_DARK_TEXT_COLOR: &'static str = "rgba(244, 244, 245, 1)";
@@ -104,6 +106,8 @@ impl Defaults {
 #[serde(default, rename_all(serialize = "camelCase"))]
 /// Complete runtime configuration returned to the frontend.
 pub struct AppConfig {
+    /// UI language used by app views.
+    pub language: String,
     /// Global theme name used by states that do not select their own theme.
     pub theme: String,
     /// Named visual palettes available to the views.
@@ -117,6 +121,7 @@ pub struct AppConfig {
 impl Default for AppConfig {
     fn default() -> Self {
         Self {
+            language: Defaults::LANGUAGE.to_string(),
             theme: Defaults::DEFAULT_THEME.to_string(),
             themes: Self::default_themes(),
             state: StateConfig::default(),
@@ -626,6 +631,7 @@ impl ConfigLoader {
     ******************************************************************************/
 
     fn validate_config(config: AppConfig) -> Result<AppConfig, String> {
+        Self::validate_language(&config)?;
         Self::validate_themes(&config)?;
         Self::validate_setup(&config.state.setup)?;
         Self::validate_timer(&config.state.timer)?;
@@ -633,6 +639,16 @@ impl ConfigLoader {
         Self::validate_system_end_of_day(&config.system.end_of_day)?;
 
         Ok(config)
+    }
+
+    fn validate_language(config: &AppConfig) -> Result<(), String> {
+        const VALID_LANGUAGES: [&str; 2] = ["en", "de"];
+
+        if VALID_LANGUAGES.contains(&config.language.as_str()) {
+            Ok(())
+        } else {
+            Err("language must be either 'en' or 'de'.".to_string())
+        }
     }
 
     fn validate_themes(config: &AppConfig) -> Result<(), String> {

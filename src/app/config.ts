@@ -1,6 +1,8 @@
 import { invoke } from '@tauri-apps/api/core';
+import type { Language } from './i18n/translations';
 
 export interface AppConfig {
+    language: Language;
     theme: string;
     themes: Record<string, ThemeConfig>;
     state: StateConfig;
@@ -169,6 +171,7 @@ export class ConfigLoader {
      * debugged without the Rust backend.
      */
     private static readonly DEV_FALLBACK_CONFIG: AppConfig = {
+        language: 'en',
         theme: 'dark',
         themes: {
             dark: DEFAULT_THEME,
