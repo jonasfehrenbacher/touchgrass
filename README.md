@@ -44,7 +44,7 @@ VitePress is installed via npm and its data lies in this project in `docs/vitepr
 ## App files
 
 - Storage in linux: `~/.local/share/com.fehrenworks.touchgrass/workday.json`
-- Config in linux: ``
+- Config in linux: `~/.config/com.fehrenworks.touchgrass/touchgrass.toml`
 
 ## See also
 
