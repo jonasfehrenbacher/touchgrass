@@ -9,7 +9,6 @@
 
 ## Backlog v1.0
 
-- [ ] `P3` `UI` | I18N. Add language option to touchgrass.toml
 
 ## In work
 
@@ -17,6 +16,7 @@
 
 ::: details Done
 
+- [x] `P3` `UI` | I18N. Add language option to touchgrass.toml
 - [x] `P3` `UI` | grass generator
 - [x] `P3` `CONFIG` | Add option to display time on all monitors / to mirror the display. Must be disabled by default in touchgrass.toml
 - [x] `P1` `UI` | early finish view should show how long the user worked and how much time would still be left. Maybe a `Working time: 4h 30 Min 12 Sec / 6h 10 Min 0 Sec` and a `Remaining time: 1h 39 Min 48 Sec` bellow would be good. Further more the end of day state should show `You worked for 6h 12 Min.` and bellow `Overtime: 2 Min` for example. Something like that. The time must update and be highlighted.
