@@ -3,6 +3,7 @@
     import { onDestroy, onMount } from "svelte";
     import { ConfigLoader, type AppConfig } from "./config";
     import { EndOfDayEffects } from "./desktop/EndOfDayEffects";
+    import { Logger } from "./Logger";
     import {
         LocalStorageWorkdayPersistence,
         TauriStoreWorkdayPersistence,
@@ -14,9 +15,16 @@
     } from "./modules/workday";
     import EarlyFinishView from "./views/default/EarlyFinishView.svelte";
     import EndOfDayView from "./views/default/EndOfDayView.svelte";
+    import ErrorPopup from "./views/default/ErrorPopup.svelte";
     import OvertimeView from "./views/default/OvertimeView.svelte";
     import RunTimerView from "./views/default/RunTimerView.svelte";
     import SetupView from "./views/default/SetupView.svelte";
+
+    interface AppErrorState {
+        title: string;
+        message: string;
+        details: string;
+    }
 
     // The Tauri Store persists to the OS app-data directory and survives restarts;
     // plain-browser dev has no backend, so it falls back to webview localStorage.
@@ -43,6 +51,7 @@
     let renderState: WorkdaySessionRenderState = WorkdaySession.initialRenderState();
     let timerInterval: number | null = null;
     let endOfDayNotified = false;
+    let appError: AppErrorState | null = null;
 
     // Svelte reruns this reactive statement whenever renderState.status changes.
     $: isTimerScreen = timerScreenStatuses.includes(renderState.status);
@@ -72,18 +81,23 @@
 
     onMount(async () => {
         try {
+            await Logger.info("startup", "Loading configuration.");
             config = await ConfigLoader.load();
+            await Logger.info("startup", "Configuration loaded.");
             session = new WorkdaySession(config, persistence);
+            await Logger.info("workday.restore", "Restoring persisted workday.");
             renderState = await session.restore();
+            await Logger.info("workday.restore", "Restore completed.", { status: renderState.status });
 
             if (isTimerScreenStatus(renderState.status)) {
                 startTimerUpdates();
             }
         } catch (error) {
-            renderState = WorkdaySession.initialRenderState(
-                renderState.setupStartTime,
-                renderState.setupDuration,
-                `Configuration error: ${error instanceof Error ? error.message : String(error)}`,
+            showAppError(
+                "touchgrass could not start",
+                "The app hit an error while loading configuration or restoring the workday.",
+                error,
+                "startup",
             );
         }
     });
@@ -101,8 +115,10 @@
         }
 
         try {
+            await Logger.info("app.close", "Closing app.");
             await getCurrentWindow().close();
-        } catch {
+        } catch (error) {
+            await Logger.warn("app.close", "Native close failed; falling back to window.close().", error);
             window.close();
         }
     }
@@ -117,7 +133,19 @@
             return;
         }
 
-        renderState = await session.start(input);
+        try {
+            await Logger.info("workday.start", "Starting workday.", input);
+            renderState = await session.start(input);
+            await Logger.info("workday.start", "Workday start completed.", { status: renderState.status });
+        } catch (error) {
+            showAppError(
+                "Workday could not start",
+                "The app hit an error while starting or saving the workday.",
+                error,
+                "workday.start",
+            );
+            return;
+        }
 
         if (isTimerScreenStatus(renderState.status)) {
             startTimerUpdates();
@@ -129,8 +157,18 @@
             return;
         }
 
-        renderState = await session.finish();
-        stopTimerUpdates();
+        try {
+            await Logger.info("workday.finish", "Finishing workday.");
+            renderState = await session.finish();
+            stopTimerUpdates();
+        } catch (error) {
+            showAppError(
+                "Workday could not finish",
+                "The app hit an error while clearing the saved workday.",
+                error,
+                "workday.finish",
+            );
+        }
     }
 
     function dismissEndOfDay(): void {
@@ -138,7 +176,17 @@
             return;
         }
 
-        renderState = session.dismissEndOfDay();
+        try {
+            renderState = session.dismissEndOfDay();
+            void Logger.info("workday.end_of_day", "Dismissed end-of-day popup.", { status: renderState.status });
+        } catch (error) {
+            showAppError(
+                "End-of-day popup failed",
+                "The app hit an error while closing the end-of-day popup.",
+                error,
+                "workday.end_of_day",
+            );
+        }
     }
 
     function requestEndOfDay(): void {
@@ -146,7 +194,17 @@
             return;
         }
 
-        renderState = session.requestEndOfDay();
+        try {
+            renderState = session.requestEndOfDay();
+            void Logger.info("workday.end_of_day", "Requested end-of-day popup.", { status: renderState.status });
+        } catch (error) {
+            showAppError(
+                "End-of-day popup failed",
+                "The app hit an error while opening the end-of-day popup.",
+                error,
+                "workday.end_of_day",
+            );
+        }
     }
 
     function startTimerUpdates(): void
@@ -156,7 +214,17 @@
                 return;
             }
 
-            renderState = session.tick();
+            try {
+                renderState = session.tick();
+            } catch (error) {
+                stopTimerUpdates();
+                showAppError(
+                    "Timer failed",
+                    "The app hit an error while updating the timer.",
+                    error,
+                    "workday.timer",
+                );
+            }
         }
 
         stopTimerUpdates();
@@ -172,9 +240,29 @@
         window.clearInterval(timerInterval);
         timerInterval = null;
     }
+
+    function showAppError(
+        title: string,
+        message: string,
+        error: unknown,
+        category: string,
+    ): void {
+        const details = Logger.details(error);
+        appError = { title, message, details };
+        void Logger.error(category, message, details);
+    }
 </script>
 
-{#if renderState.endOfDayVisible && renderState.endOfDayIsEarly && config}
+{#if appError}
+    <ErrorPopup
+        title={appError.title}
+        message={appError.message}
+        details={appError.details}
+        position={config?.state.endOfDay.position ?? "center"}
+        alwaysOnTop={config?.state.endOfDay.alwaysOnTop ?? true}
+        onClose={closeApp}
+    />
+{:else if renderState.endOfDayVisible && renderState.endOfDayIsEarly && config}
     <EarlyFinishView
         message={config.state.endOfDay.message}
         position={config.state.endOfDay.position}

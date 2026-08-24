@@ -20,6 +20,7 @@ import {
     LogicalSize,
     PhysicalPosition,
 } from '@tauri-apps/api/window';
+import { Logger } from '../Logger';
 
 export type WindowPresentation =
     | { mode: 'panel'; position: string; alwaysOnTop: boolean }
@@ -49,7 +50,7 @@ export class WindowPresenter {
             try {
                 await this.appWindow.setMinSize(new LogicalSize(1, 1));
             } catch (error) {
-                console.warn('[touchgrass] failed to relax minimum window size:', error);
+                void Logger.warn('window', 'Failed to relax minimum window size.', error);
             }
 
             await this.applyChrome();
@@ -94,7 +95,7 @@ export class WindowPresenter {
             if (this.destroyed) return;
             await this.appWindow.setSkipTaskbar(this.current.mode === 'overlay');
         } catch (error) {
-            console.warn('[touchgrass] failed to apply window chrome:', error);
+            void Logger.warn('window', 'Failed to apply window chrome.', error);
         }
     }
 
@@ -109,7 +110,11 @@ export class WindowPresenter {
 
         const width = Math.ceil(rect.width);
         const height = Math.ceil(rect.height);
-        console.info(`[touchgrass] fit window (${this.current.mode}) to ${width}x${height}`);
+        void Logger.debug('window', 'Fitting window to content.', {
+            mode: this.current.mode,
+            width,
+            height,
+        });
 
         try {
             if (this.destroyed) return;
@@ -117,7 +122,7 @@ export class WindowPresenter {
             if (this.destroyed) return;
             await this.placeAt(rect, this.current.position);
         } catch (error) {
-            console.warn('[touchgrass] failed to size/place window:', error);
+            void Logger.warn('window', 'Failed to size or place window.', error);
         }
     }
 

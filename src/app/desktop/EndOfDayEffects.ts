@@ -12,6 +12,7 @@ import {
 } from '@tauri-apps/plugin-notification';
 import { convertFileSrc } from '@tauri-apps/api/core';
 import type { AppConfig } from '../config';
+import { Logger } from '../Logger';
 
 export class EndOfDayEffects {
     /**
@@ -19,6 +20,8 @@ export class EndOfDayEffects {
      * disabled effects and unavailable APIs are simply skipped.
      */
     static async trigger(config: AppConfig): Promise<void> {
+        await Logger.info('end_of_day.effects', 'Triggering end-of-day effects.');
+
         if (config.system.endOfDay.notification) {
             await EndOfDayEffects.showNotification(config.state.endOfDay.message);
         }
@@ -51,7 +54,7 @@ export class EndOfDayEffects {
                 sendNotification({ title: 'touchgrass', body: message });
             }
         } catch (error) {
-            console.warn('[touchgrass] end-of-day notification failed:', error);
+            await Logger.warn('end_of_day.notification', 'End-of-day notification failed.', error);
         }
     }
 
@@ -64,7 +67,7 @@ export class EndOfDayEffects {
                 await audio.play();
                 return;
             } catch (error) {
-                console.warn('[touchgrass] custom sound file failed, falling back to chime:', error);
+                await Logger.warn('end_of_day.sound', 'Custom sound file failed, falling back to chime.', error);
             }
         }
 
@@ -100,7 +103,7 @@ export class EndOfDayEffects {
             oscillator.stop(now + 0.42);
             oscillator.onended = () => void context.close();
         } catch (error) {
-            console.warn('[touchgrass] end-of-day sound failed:', error);
+            void Logger.warn('end_of_day.sound', 'End-of-day sound failed.', error);
         }
     }
 }

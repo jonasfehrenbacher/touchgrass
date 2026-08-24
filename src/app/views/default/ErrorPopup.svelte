@@ -1,0 +1,114 @@
+<script lang="ts">
+    import { WindowPresenter } from "../../desktop/WindowPresenter";
+
+    export let title = "touchgrass error";
+    export let message = "";
+    export let details = "";
+    export let position = "center";
+    export let alwaysOnTop = true;
+    export let onClose: (() => void) | undefined = undefined;
+</script>
+
+<div class="error-popup" role="dialog" aria-modal="true" aria-labelledby="error-popup-title" data-tauri-drag-region="deep">
+    <section class="error-popup__panel" use:WindowPresenter.present={{ mode: "panel", position, alwaysOnTop }}>
+        <p class="error-popup__eyebrow">Error</p>
+        <h1 id="error-popup-title" class="error-popup__title">{title}</h1>
+        <p class="error-popup__message">{message}</p>
+
+        {#if details}
+            <details class="error-popup__details">
+                <summary class="error-popup__summary">Technical details</summary>
+                <pre class="error-popup__trace">{details}</pre>
+            </details>
+        {/if}
+
+        <div class="error-popup__actions">
+            <button class="error-popup__button" type="button" onclick={onClose}>Close app</button>
+        </div>
+    </section>
+</div>
+
+<style>
+    .error-popup {
+        display: grid;
+        place-items: center;
+        background: transparent;
+    }
+
+    .error-popup__panel {
+        width: min(520px, calc(100vw - 32px));
+        border-radius: 12px;
+        background: #27272a;
+        padding: 24px;
+    }
+
+    .error-popup__eyebrow {
+        margin: 0 0 8px;
+        color: #fca5a5;
+        font-size: 0.8rem;
+        font-weight: 700;
+        text-transform: uppercase;
+    }
+
+    .error-popup__title {
+        margin: 0;
+        color: #fafafa;
+        font-size: 1.45rem;
+        line-height: 1.2;
+    }
+
+    .error-popup__message {
+        margin: 12px 0 0;
+        color: #e4e4e7;
+        font-size: 0.95rem;
+        line-height: 1.45;
+    }
+
+    .error-popup__details {
+        margin-top: 16px;
+        color: #d4d4d8;
+        font-size: 0.85rem;
+    }
+
+    .error-popup__summary {
+        cursor: pointer;
+        font-weight: 700;
+    }
+
+    .error-popup__trace {
+        max-height: 180px;
+        overflow: auto;
+        margin: 10px 0 0;
+        border: 1px solid #52525b;
+        border-radius: 6px;
+        background: #18181b;
+        color: #f4f4f5;
+        padding: 12px;
+        white-space: pre-wrap;
+        word-break: break-word;
+    }
+
+    .error-popup__actions {
+        display: flex;
+        justify-content: flex-end;
+        margin-top: 20px;
+    }
+
+    .error-popup__button {
+        border: 1px solid #fca5a5;
+        border-radius: 6px;
+        background: #fca5a5;
+        color: #450a0a;
+        padding: 9px 14px;
+        font-weight: 700;
+        transition: filter 0.15s ease;
+    }
+
+    .error-popup__button:hover {
+        filter: brightness(0.9);
+    }
+
+    .error-popup__button:active {
+        filter: brightness(0.8);
+    }
+</style>
