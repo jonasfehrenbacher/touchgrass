@@ -1,6 +1,6 @@
 # touchgrass — Plan
 
-## 1. Bootstrap
+## 1. Bootstrap — Done
 
 - Create a Tauri 2 project with Svelte and TypeScript.
 - Set up the basic `src/core/` and `src/app/` structure.
@@ -12,7 +12,12 @@
 - Windows and Linux builds can be produced.
 - The basic source structure is in place.
 
-## 2. Configuration
+**Status:**
+- Done. The Tauri 2, Svelte, TypeScript, and Vite application is in place.
+- The source tree is split into `src/core/` and `src/app/`.
+- Release builds produce Linux packages and a Windows installer target.
+
+## 2. Configuration — Done
 
 - Load `touchgrass.toml`.
 - Add typed configuration.
@@ -20,9 +25,9 @@
 - Support duration in seconds, for example:
 
 ```toml
-[workday]
+[state.setup]
 # Workday duration is in seconds.
-default_duration_seconds = 28800
+default_duration_seconds = 30480
 ```
 
 - Keep timer colors, thresholds, messages, and behavior configurable.
@@ -33,18 +38,26 @@ default_duration_seconds = 28800
 - Optional values fall back to defaults.
 - Application code consumes typed configuration values.
 
+**Status:**
+- Done. The Rust Tauri layer loads `touchgrass.toml`, installs the default config into the user config directory when missing, validates explicit values, and returns typed configuration to the frontend.
+- Configuration is grouped by `theme`, `themes.*`, `state.*`, and `system.*`.
+- Timer tiers, state positions, always-on-top flags, milky-glass presentation, end-of-day effects, and autostart are configurable.
+
 ## 3. Workday Module — Done
 
 Implement:
 
 ```text
 app/modules/workday/
+├── SetupInputParser.ts
 ├── Workday.ts
+├── WorkdaySession.ts
 ├── WorkdayTimer.ts
 └── persistence/
+    ├── LocalStorageWorkdayPersistence.ts
+    ├── TauriStoreWorkdayPersistence.ts
     ├── WorkdayPersistence.ts
-    ├── WorkdayPersistenceSerializer.ts
-    └── LocalStorageWorkdayPersistence.ts
+    └── WorkdayPersistenceSerializer.ts
 
 core/time/
 ├── CountdownTimer.ts
@@ -66,6 +79,7 @@ core/time/
 
 **Status:**
 - Done in the workday module.
+- `WorkdaySession` owns workday-state transitions and view-ready render state.
 - Consumed by the default views in phase 4.
 
 ## 4. Default Views — Done
@@ -91,10 +105,11 @@ app/views/default/
 - The end-of-day view appears when the workday ends.
 
 **Status:**
-- Done. All three default views are implemented and wired to `WorkdaySession`.
+- Done. The default views are implemented and wired to `WorkdaySession`.
 - Setup defaults to the current time (captured on submit) and offers an optional custom future start time, with strict `HH:MM(:SS)` duration validation and a live "session ends at" preview.
-- The timer view ticks from session state and enters overtime; the end-of-day popup appears on the overtime transition.
-- Native notifications and the optional end-of-day sound are deferred to phase 5.
+- The timer and overtime views tick from session state; the end-of-day popup appears on the end-of-day transition.
+- The timer pill can open the finish flow early.
+- Error and early-finish views are available for the default UI.
 - Dev support added: in-browser fallback config and a `touchgrass.reset()` console helper for clearing persistence.
 
 ## 5. Desktop Integration — Done
@@ -138,7 +153,7 @@ app/views/default/
 - The serializer validates persisted data on load and rejects malformed or inactive entries, falling back to the setup screen.
 - `restore` now marks the end-of-day popup as already shown when the restored workday's end has already passed, so expired workdays resume straight into overtime instead of re-opening the popup; `finish` clears persistence.
 
-## 7. Themes / Alternative Views
+## 7. Themes / Alternative Views — Done
 
 - Keep views replaceable without changing workday logic.
 - Add another theme only when useful.
@@ -149,20 +164,31 @@ app/views/default/
 - A future alternative view can consume the same state/configuration contract.
 - No plugin infrastructure is required for the MVP.
 
-## 8. MVP
+**Status:**
+- Done. Default dark and light themes are configured through `touchgrass.toml`.
+- Views consume the same workday session render state and do not own timer logic.
+- No plugin system was added for the MVP.
 
-The MVP is ready when:
+## 8. MVP — Released as v1.0.0
 
-- [ ] Windows works.
-- [ ] Linux works.
-- [ ] Autostart works.
-- [x] Setup defaults to current time and 8 hours.
+The MVP is ready and released as `v1.0.0`.
+
+- [x] Windows works.
+- [x] Linux works.
+- [x] Autostart works.
+- [x] Setup defaults to current time and configured duration.
 - [x] Countdown overlay works.
 - [x] Timer states come from workday logic.
 - [x] Appearance comes from `touchgrass.toml`.
 - [x] Overtime works.
 - [x] End-of-day notification and popup work.
 - [x] Active workdays survive restart.
+- [x] Release metadata is set to `1.0.0`.
+
+**Status:**
+- `package.json`, `package-lock.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, and `src-tauri/tauri.conf.json` are aligned on version `1.0.0`.
+- Linux release artifacts use `1.0.0` in their filenames.
+- Windows installer output is expected as `touchgrass_1.0.0_x64-setup.exe`.
 
 ## Later
 
@@ -170,3 +196,5 @@ The MVP is ready when:
 - More themes.
 - Optional plugin/theme system.
 - Additional end-of-day actions.
+- Multi-monitor timer display.
+- I18N.
