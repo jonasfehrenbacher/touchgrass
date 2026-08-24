@@ -1,8 +1,33 @@
 import { invoke } from '@tauri-apps/api/core';
 
 export interface AppConfig {
+    theme: string;
+    themes: Record<string, ThemeConfig>;
     state: StateConfig;
     system: SystemConfig;
+}
+
+export interface ThemeConfig {
+    backgroundColor: string;
+    textColor: string;
+    mutedTextColor: string;
+    primaryColor: string;
+    primaryTextColor: string;
+    borderColor: string;
+    inputBackgroundColor: string;
+    dangerColor: string;
+}
+
+export interface StateThemeConfig {
+    theme?: string | null;
+    backgroundColor?: string | null;
+    textColor?: string | null;
+    mutedTextColor?: string | null;
+    primaryColor?: string | null;
+    primaryTextColor?: string | null;
+    borderColor?: string | null;
+    inputBackgroundColor?: string | null;
+    dangerColor?: string | null;
 }
 
 export interface StateConfig {
@@ -12,16 +37,18 @@ export interface StateConfig {
     endOfDay: EndOfDayStateConfig;
 }
 
-export interface SetupStateConfig {
+export interface SetupStateConfig extends StateThemeConfig {
     defaultDurationSeconds: number;
     position: string;
     alwaysOnTop: boolean;
+    milkyGlass: boolean;
 }
 
-export interface TimerStateConfig {
+export interface TimerStateConfig extends StateThemeConfig {
     position: string;
     alwaysOnTop: boolean;
     showSeconds: boolean;
+    milkyGlass: boolean;
     backgroundColor: string;
     tiers: TimerTierConfig[];
 }
@@ -31,19 +58,21 @@ export interface TimerTierConfig {
     textColor: string;
 }
 
-export interface OvertimeStateConfig {
+export interface OvertimeStateConfig extends StateThemeConfig {
     countUp: boolean;
     textColor: string;
     backgroundColor: string;
     position: string;
     alwaysOnTop: boolean;
+    milkyGlass: boolean;
 }
 
-export interface EndOfDayStateConfig {
+export interface EndOfDayStateConfig extends StateThemeConfig {
     showPopup: boolean;
     message: string;
     position: string;
     alwaysOnTop: boolean;
+    milkyGlass: boolean;
 }
 
 export interface SystemConfig {
@@ -62,6 +91,45 @@ export interface SystemEndOfDayConfig {
     soundFile: string | null;
 }
 
+export const DEFAULT_THEME: ThemeConfig = {
+    backgroundColor: 'rgba(39, 39, 42, 0.95)',
+    textColor: 'rgba(244, 244, 245, 1)',
+    mutedTextColor: 'rgba(161, 161, 170, 1)',
+    primaryColor: 'rgba(134, 239, 172, 1)',
+    primaryTextColor: 'rgba(20, 83, 45, 1)',
+    borderColor: 'rgba(82, 82, 91, 1)',
+    inputBackgroundColor: 'rgba(24, 24, 27, 0.96)',
+    dangerColor: 'rgba(252, 165, 165, 1)',
+};
+
+const EMPTY_STATE_THEME: StateThemeConfig = {
+    theme: null,
+    backgroundColor: null,
+    textColor: null,
+    mutedTextColor: null,
+    primaryColor: null,
+    primaryTextColor: null,
+    borderColor: null,
+    inputBackgroundColor: null,
+    dangerColor: null,
+};
+
+export function resolveStateTheme(config: AppConfig, state: StateThemeConfig): ThemeConfig {
+    const themeName = state.theme ?? config.theme;
+    const baseTheme = config.themes[themeName] ?? config.themes[config.theme] ?? DEFAULT_THEME;
+
+    return {
+        backgroundColor: state.backgroundColor ?? baseTheme.backgroundColor,
+        textColor: state.textColor ?? baseTheme.textColor,
+        mutedTextColor: state.mutedTextColor ?? baseTheme.mutedTextColor,
+        primaryColor: state.primaryColor ?? baseTheme.primaryColor,
+        primaryTextColor: state.primaryTextColor ?? baseTheme.primaryTextColor,
+        borderColor: state.borderColor ?? baseTheme.borderColor,
+        inputBackgroundColor: state.inputBackgroundColor ?? baseTheme.inputBackgroundColor,
+        dangerColor: state.dangerColor ?? baseTheme.dangerColor,
+    };
+}
+
 /**
  * Loads the runtime configuration from the Tauri backend.
  */
@@ -72,20 +140,36 @@ export class ConfigLoader {
      * debugged without the Rust backend.
      */
     private static readonly DEV_FALLBACK_CONFIG: AppConfig = {
+        theme: 'dark',
+        themes: {
+            dark: DEFAULT_THEME,
+            light: {
+                backgroundColor: 'rgba(248, 250, 252, 0.96)',
+                textColor: 'rgba(24, 24, 27, 1)',
+                mutedTextColor: 'rgba(100, 116, 139, 1)',
+                primaryColor: 'rgba(22, 163, 74, 1)',
+                primaryTextColor: 'rgba(255, 255, 255, 1)',
+                borderColor: 'rgba(203, 213, 225, 1)',
+                inputBackgroundColor: 'rgba(255, 255, 255, 0.97)',
+                dangerColor: 'rgba(220, 38, 38, 1)',
+            },
+        },
         state: {
-            setup: { defaultDurationSeconds: 28800, position: 'center', alwaysOnTop: true },
+            setup: { ...EMPTY_STATE_THEME, defaultDurationSeconds: 28800, position: 'center', alwaysOnTop: true, milkyGlass: true },
             timer: {
+                ...EMPTY_STATE_THEME,
                 position: 'bottom-left',
                 alwaysOnTop: true,
                 showSeconds: true,
-                backgroundColor: '#000000',
+                milkyGlass: true,
+                backgroundColor: 'rgba(18, 18, 18, 0.94)',
                 tiers: [
-                    { minRemainingRatio: 0.5, textColor: '#00c853' },
-                    { minRemainingRatio: 0.0, textColor: '#ff9800' },
+                    { minRemainingRatio: 0.5, textColor: 'rgba(0, 200, 83, 1)' },
+                    { minRemainingRatio: 0.0, textColor: 'rgba(255, 152, 0, 1)' },
                 ],
             },
-            overtime: { countUp: true, textColor: '#f44336', backgroundColor: '#000000', position: 'bottom-left', alwaysOnTop: true },
-            endOfDay: { showPopup: true, message: 'Touch grass.', position: 'center', alwaysOnTop: true },
+            overtime: { ...EMPTY_STATE_THEME, countUp: true, textColor: 'rgba(244, 67, 54, 1)', backgroundColor: 'rgba(18, 18, 18, 0.94)', position: 'bottom-left', alwaysOnTop: true, milkyGlass: true },
+            endOfDay: { ...EMPTY_STATE_THEME, showPopup: true, message: 'Touch grass.', position: 'center', alwaysOnTop: true, milkyGlass: true },
         },
         system: {
             autostart: { enabled: true },

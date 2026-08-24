@@ -1,8 +1,33 @@
 # touchgrass runtime configuration.
 #
 # Grouped by concern:
+#   theme / [themes.*] — reusable visual palettes
 #   [state.*]  — per-state configuration (setup, timer, overtime, end of day)
 #   [system.*] — native integration (autostart, end-of-day effects)
+
+theme = "dark"
+# States inherit this theme by default. Add `theme = "light"` to any
+# [state.*] section to override that view only.
+
+[themes.dark]
+background_color = "rgba(39, 39, 42, 0.95)"
+text_color = "rgba(244, 244, 245, 1)"
+muted_text_color = "rgba(161, 161, 170, 1)"
+primary_color = "rgba(134, 239, 172, 1)"
+primary_text_color = "rgba(20, 83, 45, 1)"
+border_color = "rgba(82, 82, 91, 1)"
+input_background_color = "rgba(24, 24, 27, 0.96)"
+danger_color = "rgba(252, 165, 165, 1)"
+
+[themes.light]
+background_color = "rgba(248, 250, 252, 0.96)"
+text_color = "rgba(24, 24, 27, 1)"
+muted_text_color = "rgba(100, 116, 139, 1)"
+primary_color = "rgba(22, 163, 74, 1)"
+primary_text_color = "rgba(255, 255, 255, 1)"
+border_color = "rgba(203, 213, 225, 1)"
+input_background_color = "rgba(255, 255, 255, 0.97)"
+danger_color = "rgba(220, 38, 38, 1)"
 
 [state.setup]
 # Default workday duration presented by the setup screen, in seconds.
@@ -11,41 +36,46 @@ default_duration_seconds = 28800
 position = "center"
 # Whether the setup window should stay above other windows.
 always_on_top = true
+# Whether the setup window should request OS-native blur/acrylic/vibrancy.
+milky_glass = true
 
 [state.timer]
 position = "bottom-left"
 always_on_top = true
 show_seconds = true
-# Slightly translucent so the pill's blur/glass effect reads over the desktop.
-background_color = "#121212d1"
+# Whether the timer window should request OS-native blur/acrylic/vibrancy.
+milky_glass = true
+background_color = "rgba(18, 18, 18, 0.94)"
 
 # Countdown color tiers, selected by remaining-time ratio while counting down.
 # The tier with the highest min_remaining_ratio at or below the current remaining
 # ratio wins. Add as many as you like; if none match, the lowest tier is used.
 [[state.timer.tiers]]
 min_remaining_ratio = 0.5
-text_color = "#22c55e"
+text_color = "rgba(34, 197, 94, 1)"
 
 [[state.timer.tiers]]
 min_remaining_ratio = 0.15
-text_color = "#f59e0b"
+text_color = "rgba(245, 158, 11, 1)"
 
 [[state.timer.tiers]]
 min_remaining_ratio = 0.0
-text_color = "#f97316"
+text_color = "rgba(249, 115, 22, 1)"
 
 [state.overtime]
 count_up = true
-text_color = "#f43f5e"
-background_color = "#121212d1"
+text_color = "rgba(244, 63, 94, 1)"
+background_color = "rgba(18, 18, 18, 0.94)"
 position = "bottom-left"
 always_on_top = true
+milky_glass = true
 
 [state.end_of_day]
 show_popup = true
 message = "Touch grass."
 position = "center"
 always_on_top = true
+milky_glass = true
 
 [system.autostart]
 enabled = true

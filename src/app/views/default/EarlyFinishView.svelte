@@ -4,17 +4,29 @@
     // description line, and button labels.
     import { WindowPresenter } from "../../desktop/WindowPresenter";
     import GrassIcon from "../../components/GrassIcon.svelte";
+    import { DEFAULT_THEME, type ThemeConfig } from "../../config";
 
     export let message = "";
+    export let theme: ThemeConfig = DEFAULT_THEME;
     export let position = "center";
     export let alwaysOnTop = false;
+    export let milkyGlass = false;
     export let onContinue: (() => void) | undefined = undefined;
     export let onFinish: (() => void) | undefined = undefined;
 </script>
 
 <div class="early-finish" role="dialog" aria-modal="true" aria-labelledby="early-finish-title" data-tauri-drag-region="deep">
-    <section class="early-finish__panel" use:WindowPresenter.present={{ mode: "panel", position, alwaysOnTop }}>
-        <span class="early-finish__icon"><GrassIcon size={20} color="#7de485" /></span>
+    <section
+        class="early-finish__panel"
+        use:WindowPresenter.present={{ mode: "panel", position, alwaysOnTop, milkyGlass }}
+        style:--early-finish-background-color={theme.backgroundColor}
+        style:--early-finish-text-color={theme.textColor}
+        style:--early-finish-muted-text-color={theme.mutedTextColor}
+        style:--early-finish-primary-color={theme.primaryColor}
+        style:--early-finish-primary-text-color={theme.primaryTextColor}
+        style:--early-finish-border-color={theme.borderColor}
+    >
+        <span class="early-finish__icon"><GrassIcon size={20} color={theme.primaryColor} /></span>
         <p class="early-finish__eyebrow">Workday</p>
         <h2 id="early-finish-title" class="early-finish__title">{message}</h2>
         <p class="early-finish__description">You still have time left. Do you want to leave early?</p>
@@ -42,7 +54,8 @@
         position: relative;
         width: 400px;
         border-radius: 12px;
-        background: #27272a;
+        background: var(--early-finish-background-color);
+        color: var(--early-finish-text-color);
         padding: 24px;
     }
 
@@ -55,7 +68,7 @@
 
     .early-finish__eyebrow {
         margin: 0 0 8px;
-        color: #86efac;
+        color: var(--early-finish-primary-color);
         font-size: 0.8rem;
         font-weight: 700;
         text-transform: uppercase;
@@ -69,7 +82,7 @@
 
     .early-finish__description {
         margin: 10px 0 0;
-        color: #a1a1aa;
+        color: var(--early-finish-muted-text-color);
         font-size: 0.875rem;
         line-height: 1.4;
     }
@@ -82,10 +95,10 @@
     }
 
     .early-finish__button {
-        border: 1px solid #86efac;
+        border: 1px solid var(--early-finish-primary-color);
         border-radius: 6px;
-        background: #86efac;
-        color: #14532d;
+        background: var(--early-finish-primary-color);
+        color: var(--early-finish-primary-text-color);
         padding: 9px 14px;
         font-weight: 700;
         transition: filter 0.15s ease;
@@ -100,18 +113,18 @@
     }
 
     .early-finish__button--secondary {
-        border-color: #52525b;
+        border-color: var(--early-finish-border-color);
         background: transparent;
-        color: #f4f4f5;
+        color: var(--early-finish-text-color);
         transition: background-color 0.15s ease, border-color 0.15s ease;
     }
 
     .early-finish__button--secondary:hover {
-        background: rgba(255, 255, 255, 0.08);
-        border-color: #71717a;
+        background: color-mix(in srgb, var(--early-finish-text-color) 10%, transparent);
+        border-color: color-mix(in srgb, var(--early-finish-border-color) 70%, var(--early-finish-text-color));
     }
 
     .early-finish__button--secondary:active {
-        background: rgba(255, 255, 255, 0.12);
+        background: color-mix(in srgb, var(--early-finish-text-color) 14%, transparent);
     }
 </style>

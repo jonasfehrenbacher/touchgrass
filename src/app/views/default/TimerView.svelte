@@ -4,12 +4,15 @@
     // window chrome, and styling variant.
     import { WindowDrag } from "../../desktop/WindowDrag";
     import { WindowPresenter } from "../../desktop/WindowPresenter";
+    import { DEFAULT_THEME, type ThemeConfig } from "../../config";
 
     export let displayValue = "";
     export let textColor = "";
     export let backgroundColor = "";
+    export let theme: ThemeConfig = DEFAULT_THEME;
     export let overlayPosition = "bottom-left";
     export let alwaysOnTop = true;
+    export let milkyGlass = false;
     export let compact = false;
     export let valueWidth = "8.75ch";
     export let onClick: (() => void) | undefined = undefined;
@@ -18,15 +21,17 @@
 <main
     class="timer"
     class:timer--compact={compact}
-    use:WindowPresenter.present={{ mode: "overlay", position: overlayPosition, alwaysOnTop }}
+    use:WindowPresenter.present={{ mode: "overlay", position: overlayPosition, alwaysOnTop, milkyGlass }}
     style:--timer-value-width={valueWidth}
+    style:--timer-background-color={backgroundColor}
+    style:--timer-border-color={theme.borderColor}
+    style:--timer-primary-color={theme.primaryColor}
     data-tauri-drag-region="deep"
 >
     {#if onClick}
         <button
             type="button"
             class="timer__pill timer__pill--clickable"
-            style:background-color={backgroundColor}
             style:color={textColor}
             title="Click to finish workday."
             use:WindowDrag.clickable={{ onClick }}
@@ -36,7 +41,6 @@
     {:else}
         <output
             class="timer__pill"
-            style:background-color={backgroundColor}
             style:color={textColor}
             aria-live="polite"
         >
@@ -70,13 +74,12 @@
         border-radius: 999px;
         text-align: center;
         white-space: nowrap;
+        background-color: var(--timer-background-color);
         /* Slim modern pill: hairline edge + soft depth, colors from config. */
-        border: 1px solid rgba(255, 255, 255, 0.08);
+        border: 1px solid color-mix(in srgb, var(--timer-border-color) 35%, transparent);
         box-shadow:
             0 1px 2px rgba(0, 0, 0, 0.4),
             inset 0 1px 0 rgba(255, 255, 255, 0.06);
-        backdrop-filter: blur(8px);
-        -webkit-backdrop-filter: blur(8px);
     }
 
     .timer--compact .timer__pill {
@@ -98,7 +101,7 @@
     }
 
     .timer__pill--clickable:focus-visible {
-        outline: 2px solid rgba(255, 255, 255, 0.5);
+        outline: 2px solid var(--timer-primary-color);
         outline-offset: 2px;
     }
 </style>

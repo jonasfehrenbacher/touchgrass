@@ -10,6 +10,7 @@
 
 use serde::{Deserialize, Serialize};
 use std::{
+    collections::HashMap,
     env, fs,
     path::{Path, PathBuf},
 };
@@ -34,25 +35,46 @@ struct Defaults;
 
 impl Defaults {
     const SETUP_DEFAULT_DURATION_SECONDS: i64 = 28800;
+    const DEFAULT_THEME: &'static str = "dark";
+    const THEME_DARK_BACKGROUND_COLOR: &'static str = "rgba(39, 39, 42, 0.95)";
+    const THEME_DARK_TEXT_COLOR: &'static str = "rgba(244, 244, 245, 1)";
+    const THEME_DARK_MUTED_TEXT_COLOR: &'static str = "rgba(161, 161, 170, 1)";
+    const THEME_DARK_PRIMARY_COLOR: &'static str = "rgba(134, 239, 172, 1)";
+    const THEME_DARK_PRIMARY_TEXT_COLOR: &'static str = "rgba(20, 83, 45, 1)";
+    const THEME_DARK_BORDER_COLOR: &'static str = "rgba(82, 82, 91, 1)";
+    const THEME_DARK_INPUT_BACKGROUND_COLOR: &'static str = "rgba(24, 24, 27, 0.96)";
+    const THEME_DARK_DANGER_COLOR: &'static str = "rgba(252, 165, 165, 1)";
+    const THEME_LIGHT_BACKGROUND_COLOR: &'static str = "rgba(248, 250, 252, 0.96)";
+    const THEME_LIGHT_TEXT_COLOR: &'static str = "rgba(24, 24, 27, 1)";
+    const THEME_LIGHT_MUTED_TEXT_COLOR: &'static str = "rgba(100, 116, 139, 1)";
+    const THEME_LIGHT_PRIMARY_COLOR: &'static str = "rgba(22, 163, 74, 1)";
+    const THEME_LIGHT_PRIMARY_TEXT_COLOR: &'static str = "rgba(255, 255, 255, 1)";
+    const THEME_LIGHT_BORDER_COLOR: &'static str = "rgba(203, 213, 225, 1)";
+    const THEME_LIGHT_INPUT_BACKGROUND_COLOR: &'static str = "rgba(255, 255, 255, 0.97)";
+    const THEME_LIGHT_DANGER_COLOR: &'static str = "rgba(220, 38, 38, 1)";
     const SETUP_POSITION: &'static str = "center";
     const SETUP_ALWAYS_ON_TOP: bool = true;
+    const SETUP_MILKY_GLASS: bool = true;
     const TIMER_POSITION: &'static str = "bottom-left";
     const TIMER_ALWAYS_ON_TOP: bool = true;
     const TIMER_SHOW_SECONDS: bool = true;
-    const TIMER_BACKGROUND_COLOR: &'static str = "#000000";
+    const TIMER_MILKY_GLASS: bool = true;
+    const TIMER_BACKGROUND_COLOR: &'static str = "rgba(18, 18, 18, 0.94)";
     const WORKING_MIN_REMAINING_RATIO: Option<f64> = Some(0.5);
-    const WORKING_TEXT_COLOR: &'static str = "#00c853";
+    const WORKING_TEXT_COLOR: &'static str = "rgba(0, 200, 83, 1)";
     const ENDING_MIN_REMAINING_RATIO: Option<f64> = Some(0.0);
-    const ENDING_TEXT_COLOR: &'static str = "#ff9800";
+    const ENDING_TEXT_COLOR: &'static str = "rgba(255, 152, 0, 1)";
     const OVERTIME_COUNT_UP: bool = true;
-    const OVERTIME_TEXT_COLOR: &'static str = "#f44336";
-    const OVERTIME_BACKGROUND_COLOR: &'static str = "#000000";
+    const OVERTIME_TEXT_COLOR: &'static str = "rgba(244, 67, 54, 1)";
+    const OVERTIME_BACKGROUND_COLOR: &'static str = "rgba(18, 18, 18, 0.94)";
     const OVERTIME_POSITION: &'static str = "bottom-left";
     const OVERTIME_ALWAYS_ON_TOP: bool = true;
+    const OVERTIME_MILKY_GLASS: bool = true;
     const END_OF_DAY_SHOW_POPUP: bool = true;
     const END_OF_DAY_MESSAGE: &'static str = "Touch grass.";
     const END_OF_DAY_POSITION: &'static str = "center";
     const END_OF_DAY_ALWAYS_ON_TOP: bool = true;
+    const END_OF_DAY_MILKY_GLASS: bool = true;
     const AUTOSTART_ENABLED: bool = true;
     const SYSTEM_NOTIFICATION: bool = true;
     const SYSTEM_SOUND: bool = true;
@@ -70,14 +92,145 @@ impl Defaults {
 
 **********************************************************************************************************/
 
-#[derive(Debug, Default, Deserialize, Serialize)]
+#[derive(Debug, Deserialize, Serialize)]
 #[serde(default, rename_all(serialize = "camelCase"))]
 /// Complete runtime configuration returned to the frontend.
 pub struct AppConfig {
+    /// Global theme name used by states that do not select their own theme.
+    pub theme: String,
+    /// Named visual palettes available to the views.
+    pub themes: HashMap<String, ThemeConfig>,
     /// Per-state configuration (setup, timer, overtime, end of day).
     pub state: StateConfig,
     /// Native system integration (autostart, end-of-day effects).
     pub system: SystemConfig,
+}
+
+impl Default for AppConfig {
+    fn default() -> Self {
+        Self {
+            theme: Defaults::DEFAULT_THEME.to_string(),
+            themes: Self::default_themes(),
+            state: StateConfig::default(),
+            system: SystemConfig::default(),
+        }
+    }
+}
+
+impl AppConfig {
+    fn default_themes() -> HashMap<String, ThemeConfig> {
+        HashMap::from([
+            (
+                "dark".to_string(),
+                ThemeConfig {
+                    background_color: Defaults::THEME_DARK_BACKGROUND_COLOR.to_string(),
+                    text_color: Defaults::THEME_DARK_TEXT_COLOR.to_string(),
+                    muted_text_color: Defaults::THEME_DARK_MUTED_TEXT_COLOR.to_string(),
+                    primary_color: Defaults::THEME_DARK_PRIMARY_COLOR.to_string(),
+                    primary_text_color: Defaults::THEME_DARK_PRIMARY_TEXT_COLOR.to_string(),
+                    border_color: Defaults::THEME_DARK_BORDER_COLOR.to_string(),
+                    input_background_color: Defaults::THEME_DARK_INPUT_BACKGROUND_COLOR.to_string(),
+                    danger_color: Defaults::THEME_DARK_DANGER_COLOR.to_string(),
+                },
+            ),
+            (
+                "light".to_string(),
+                ThemeConfig {
+                    background_color: Defaults::THEME_LIGHT_BACKGROUND_COLOR.to_string(),
+                    text_color: Defaults::THEME_LIGHT_TEXT_COLOR.to_string(),
+                    muted_text_color: Defaults::THEME_LIGHT_MUTED_TEXT_COLOR.to_string(),
+                    primary_color: Defaults::THEME_LIGHT_PRIMARY_COLOR.to_string(),
+                    primary_text_color: Defaults::THEME_LIGHT_PRIMARY_TEXT_COLOR.to_string(),
+                    border_color: Defaults::THEME_LIGHT_BORDER_COLOR.to_string(),
+                    input_background_color: Defaults::THEME_LIGHT_INPUT_BACKGROUND_COLOR
+                        .to_string(),
+                    danger_color: Defaults::THEME_LIGHT_DANGER_COLOR.to_string(),
+                },
+            ),
+        ])
+    }
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(default, rename_all(serialize = "camelCase"))]
+/// Reusable visual palette applied by views.
+pub struct ThemeConfig {
+    /// Main panel background color.
+    pub background_color: String,
+    /// Primary text color.
+    pub text_color: String,
+    /// Secondary text color.
+    pub muted_text_color: String,
+    /// Primary action and accent color.
+    pub primary_color: String,
+    /// Text color used on top of the primary color.
+    pub primary_text_color: String,
+    /// Default border color.
+    pub border_color: String,
+    /// Input and segmented-control background color.
+    pub input_background_color: String,
+    /// Error or alert accent color.
+    pub danger_color: String,
+}
+
+impl Default for ThemeConfig {
+    fn default() -> Self {
+        Self {
+            background_color: Defaults::THEME_DARK_BACKGROUND_COLOR.to_string(),
+            text_color: Defaults::THEME_DARK_TEXT_COLOR.to_string(),
+            muted_text_color: Defaults::THEME_DARK_MUTED_TEXT_COLOR.to_string(),
+            primary_color: Defaults::THEME_DARK_PRIMARY_COLOR.to_string(),
+            primary_text_color: Defaults::THEME_DARK_PRIMARY_TEXT_COLOR.to_string(),
+            border_color: Defaults::THEME_DARK_BORDER_COLOR.to_string(),
+            input_background_color: Defaults::THEME_DARK_INPUT_BACKGROUND_COLOR.to_string(),
+            danger_color: Defaults::THEME_DARK_DANGER_COLOR.to_string(),
+        }
+    }
+}
+
+#[derive(Debug, Default, Deserialize, Serialize)]
+#[serde(default, rename_all(serialize = "camelCase"))]
+/// Optional per-state palette selection and overrides.
+pub struct StateThemeConfig {
+    /// Theme name used by this state. Omit to use the global theme.
+    pub theme: Option<String>,
+    /// Overrides the selected theme's main panel background color.
+    pub background_color: Option<String>,
+    /// Overrides the selected theme's primary text color.
+    pub text_color: Option<String>,
+    /// Overrides the selected theme's secondary text color.
+    pub muted_text_color: Option<String>,
+    /// Overrides the selected theme's primary action and accent color.
+    pub primary_color: Option<String>,
+    /// Overrides the selected theme's primary-on-primary text color.
+    pub primary_text_color: Option<String>,
+    /// Overrides the selected theme's default border color.
+    pub border_color: Option<String>,
+    /// Overrides the selected theme's input background color.
+    pub input_background_color: Option<String>,
+    /// Overrides the selected theme's error or alert accent color.
+    pub danger_color: Option<String>,
+}
+
+#[derive(Debug, Default, Deserialize, Serialize)]
+#[serde(default, rename_all(serialize = "camelCase"))]
+/// Optional per-state palette selection and overrides for timer-style views
+/// that already own explicit background and text colors.
+pub struct TimerThemeConfig {
+    /// Theme name used by this state. Omit to use the global theme.
+    pub theme: Option<String>,
+    /// Overrides the selected theme's secondary text color.
+    pub muted_text_color: Option<String>,
+    /// Overrides the selected theme's primary action and accent color.
+    pub primary_color: Option<String>,
+    /// Overrides the selected theme's primary-on-primary text color.
+    pub primary_text_color: Option<String>,
+    /// Overrides the selected theme's default border color.
+    pub border_color: Option<String>,
+    /// Overrides the selected theme's input background color.
+    pub input_background_color: Option<String>,
+    /// Overrides the selected theme's error or alert accent color.
+    pub danger_color: Option<String>,
 }
 
 #[derive(Debug, Default, Deserialize, Serialize)]
@@ -98,20 +251,27 @@ pub struct StateConfig {
 #[serde(default, rename_all(serialize = "camelCase"))]
 /// Setup-state configuration.
 pub struct SetupStateConfig {
+    #[serde(flatten)]
+    /// Optional setup palette selection and overrides.
+    pub style: StateThemeConfig,
     /// Default planned workday duration in seconds presented by the setup screen.
     pub default_duration_seconds: i64,
     /// Where the setup window is placed on screen.
     pub position: String,
     /// Whether the setup window should stay above normal windows.
     pub always_on_top: bool,
+    /// Whether the setup window should request native OS blur/acrylic/vibrancy.
+    pub milky_glass: bool,
 }
 
 impl Default for SetupStateConfig {
     fn default() -> Self {
         Self {
+            style: StateThemeConfig::default(),
             default_duration_seconds: Defaults::SETUP_DEFAULT_DURATION_SECONDS,
             position: Defaults::SETUP_POSITION.to_string(),
             always_on_top: Defaults::SETUP_ALWAYS_ON_TOP,
+            milky_glass: Defaults::SETUP_MILKY_GLASS,
         }
     }
 }
@@ -120,13 +280,18 @@ impl Default for SetupStateConfig {
 #[serde(default, rename_all(serialize = "camelCase"))]
 /// Timer presentation and color-tier configuration.
 pub struct TimerStateConfig {
+    #[serde(flatten)]
+    /// Optional timer palette selection and overrides.
+    pub style: TimerThemeConfig,
     /// Configured desktop timer position.
     pub position: String,
     /// Whether the timer window should stay above normal windows.
     pub always_on_top: bool,
     /// Whether the timer should include seconds in its display.
     pub show_seconds: bool,
-    /// Timer background color as `#rrggbb`.
+    /// Whether the timer window should request native OS blur/acrylic/vibrancy.
+    pub milky_glass: bool,
+    /// Timer background color as a CSS `rgba(...)`, `#RRGGBB`, or `#RRGGBBAA` color.
     pub background_color: String,
     /// Countdown color tiers, ordered as authored but selected by ratio.
     pub tiers: Vec<TimerTierConfig>,
@@ -135,9 +300,11 @@ pub struct TimerStateConfig {
 impl Default for TimerStateConfig {
     fn default() -> Self {
         Self {
+            style: TimerThemeConfig::default(),
             position: Defaults::TIMER_POSITION.to_string(),
             always_on_top: Defaults::TIMER_ALWAYS_ON_TOP,
             show_seconds: Defaults::TIMER_SHOW_SECONDS,
+            milky_glass: Defaults::TIMER_MILKY_GLASS,
             background_color: Defaults::TIMER_BACKGROUND_COLOR.to_string(),
             tiers: vec![
                 TimerTierConfig {
@@ -159,7 +326,7 @@ impl Default for TimerStateConfig {
 pub struct TimerTierConfig {
     /// Minimum remaining duration ratio required for this tier.
     pub min_remaining_ratio: Option<f64>,
-    /// Text color as `#rrggbb`.
+    /// Text color as a CSS `rgba(...)`, `#RRGGBB`, or `#RRGGBBAA` color.
     pub text_color: String,
 }
 
@@ -176,26 +343,33 @@ impl Default for TimerTierConfig {
 #[serde(default, rename_all(serialize = "camelCase"))]
 /// Overtime-state behavior and color.
 pub struct OvertimeStateConfig {
+    #[serde(flatten)]
+    /// Optional overtime palette selection and overrides.
+    pub style: TimerThemeConfig,
     /// Whether overtime should count upward after the planned end time.
     pub count_up: bool,
-    /// Overtime text color as `#rrggbb`.
+    /// Overtime text color as a CSS `rgba(...)`, `#RRGGBB`, or `#RRGGBBAA` color.
     pub text_color: String,
-    /// Overtime background color as `#rrggbb`.
+    /// Overtime background color as a CSS `rgba(...)`, `#RRGGBB`, or `#RRGGBBAA` color.
     pub background_color: String,
     /// Where the overtime window is placed on screen.
     pub position: String,
     /// Whether the overtime window should stay above normal windows.
     pub always_on_top: bool,
+    /// Whether the overtime window should request native OS blur/acrylic/vibrancy.
+    pub milky_glass: bool,
 }
 
 impl Default for OvertimeStateConfig {
     fn default() -> Self {
         Self {
+            style: TimerThemeConfig::default(),
             count_up: Defaults::OVERTIME_COUNT_UP,
             text_color: Defaults::OVERTIME_TEXT_COLOR.to_string(),
             background_color: Defaults::OVERTIME_BACKGROUND_COLOR.to_string(),
             position: Defaults::OVERTIME_POSITION.to_string(),
             always_on_top: Defaults::OVERTIME_ALWAYS_ON_TOP,
+            milky_glass: Defaults::OVERTIME_MILKY_GLASS,
         }
     }
 }
@@ -204,6 +378,9 @@ impl Default for OvertimeStateConfig {
 #[serde(default, rename_all(serialize = "camelCase"))]
 /// End-of-day popup content shown in the app.
 pub struct EndOfDayStateConfig {
+    #[serde(flatten)]
+    /// Optional end-of-day palette selection and overrides.
+    pub style: StateThemeConfig,
     /// Whether to show an end-of-day popup.
     pub show_popup: bool,
     /// Message displayed when the workday ends.
@@ -212,15 +389,19 @@ pub struct EndOfDayStateConfig {
     pub position: String,
     /// Whether the end-of-day window should stay above normal windows.
     pub always_on_top: bool,
+    /// Whether the end-of-day window should request native OS blur/acrylic/vibrancy.
+    pub milky_glass: bool,
 }
 
 impl Default for EndOfDayStateConfig {
     fn default() -> Self {
         Self {
+            style: StateThemeConfig::default(),
             show_popup: Defaults::END_OF_DAY_SHOW_POPUP,
             message: Defaults::END_OF_DAY_MESSAGE.to_string(),
             position: Defaults::END_OF_DAY_POSITION.to_string(),
             always_on_top: Defaults::END_OF_DAY_ALWAYS_ON_TOP,
+            milky_glass: Defaults::END_OF_DAY_MILKY_GLASS,
         }
     }
 }
@@ -353,12 +534,135 @@ impl ConfigLoader {
     ******************************************************************************/
 
     fn validate_config(config: AppConfig) -> Result<AppConfig, String> {
+        Self::validate_themes(&config)?;
         Self::validate_setup(&config.state.setup)?;
         Self::validate_timer(&config.state.timer)?;
         Self::validate_overtime(&config.state.overtime)?;
         Self::validate_system_end_of_day(&config.system.end_of_day)?;
 
         Ok(config)
+    }
+
+    fn validate_themes(config: &AppConfig) -> Result<(), String> {
+        if config.theme.trim().is_empty() {
+            return Err("theme must not be empty.".to_string());
+        }
+
+        if config.themes.is_empty() {
+            return Err("themes must define at least one theme.".to_string());
+        }
+
+        if !config.themes.contains_key(&config.theme) {
+            return Err(format!(
+                "theme references unknown theme '{}'.",
+                config.theme
+            ));
+        }
+
+        for (name, theme) in &config.themes {
+            if name.trim().is_empty() {
+                return Err("themes must not contain an empty theme name.".to_string());
+            }
+
+            Self::validate_theme(&format!("themes.{name}"), theme)?;
+        }
+
+        Self::validate_state_theme("state.setup", &config.state.setup.style, config)?;
+        Self::validate_timer_theme("state.timer", &config.state.timer.style, config)?;
+        Self::validate_timer_theme("state.overtime", &config.state.overtime.style, config)?;
+        Self::validate_state_theme("state.end_of_day", &config.state.end_of_day.style, config)
+    }
+
+    fn validate_theme(path: &str, config: &ThemeConfig) -> Result<(), String> {
+        Self::validate_css_color(
+            &format!("{path}.background_color"),
+            &config.background_color,
+        )?;
+        Self::validate_css_color(&format!("{path}.text_color"), &config.text_color)?;
+        Self::validate_css_color(
+            &format!("{path}.muted_text_color"),
+            &config.muted_text_color,
+        )?;
+        Self::validate_css_color(&format!("{path}.primary_color"), &config.primary_color)?;
+        Self::validate_css_color(
+            &format!("{path}.primary_text_color"),
+            &config.primary_text_color,
+        )?;
+        Self::validate_css_color(&format!("{path}.border_color"), &config.border_color)?;
+        Self::validate_css_color(
+            &format!("{path}.input_background_color"),
+            &config.input_background_color,
+        )?;
+        Self::validate_css_color(&format!("{path}.danger_color"), &config.danger_color)
+    }
+
+    fn validate_state_theme(
+        path: &str,
+        style: &StateThemeConfig,
+        config: &AppConfig,
+    ) -> Result<(), String> {
+        if let Some(theme) = &style.theme {
+            if theme.trim().is_empty() {
+                return Err(format!("{path}.theme must not be empty."));
+            }
+
+            if !config.themes.contains_key(theme) {
+                return Err(format!("{path}.theme references unknown theme '{theme}'."));
+            }
+        }
+
+        Self::validate_optional_css_color(
+            &format!("{path}.background_color"),
+            &style.background_color,
+        )?;
+        Self::validate_optional_css_color(&format!("{path}.text_color"), &style.text_color)?;
+        Self::validate_optional_css_color(
+            &format!("{path}.muted_text_color"),
+            &style.muted_text_color,
+        )?;
+        Self::validate_optional_css_color(&format!("{path}.primary_color"), &style.primary_color)?;
+        Self::validate_optional_css_color(
+            &format!("{path}.primary_text_color"),
+            &style.primary_text_color,
+        )?;
+        Self::validate_optional_css_color(&format!("{path}.border_color"), &style.border_color)?;
+        Self::validate_optional_css_color(
+            &format!("{path}.input_background_color"),
+            &style.input_background_color,
+        )?;
+        Self::validate_optional_css_color(&format!("{path}.danger_color"), &style.danger_color)
+    }
+
+    fn validate_timer_theme(
+        path: &str,
+        style: &TimerThemeConfig,
+        config: &AppConfig,
+    ) -> Result<(), String> {
+        if let Some(theme) = &style.theme {
+            if theme.trim().is_empty() {
+                return Err(format!("{path}.theme must not be empty."));
+            }
+
+            if !config.themes.contains_key(theme) {
+                return Err(format!("{path}.theme references unknown theme '{theme}'."));
+            }
+        }
+
+        Self::validate_optional_css_color(
+            &format!("{path}.muted_text_color"),
+            &style.muted_text_color,
+        )?;
+        Self::validate_optional_css_color(&format!("{path}.primary_color"), &style.primary_color)?;
+        Self::validate_optional_css_color(
+            &format!("{path}.primary_text_color"),
+            &style.primary_text_color,
+        )?;
+        Self::validate_optional_css_color(&format!("{path}.border_color"), &style.border_color)?;
+        Self::validate_optional_css_color(
+            &format!("{path}.input_background_color"),
+            &style.input_background_color,
+        )?;
+        Self::validate_optional_css_color(&format!("{path}.danger_color"), &style.danger_color)
     }
 
     fn validate_setup(config: &SetupStateConfig) -> Result<(), String> {
@@ -372,7 +676,7 @@ impl ConfigLoader {
     }
 
     fn validate_timer(config: &TimerStateConfig) -> Result<(), String> {
-        Self::validate_hex_color("state.timer.background_color", &config.background_color)?;
+        Self::validate_css_color("state.timer.background_color", &config.background_color)?;
 
         if config.tiers.is_empty() {
             return Err("state.timer.tiers must define at least one tier.".to_string());
@@ -387,7 +691,7 @@ impl ConfigLoader {
 
     fn validate_tier(path: &str, config: &TimerTierConfig) -> Result<(), String> {
         Self::validate_ratio(path, config.min_remaining_ratio)?;
-        Self::validate_hex_color(&format!("{path}.text_color"), &config.text_color)
+        Self::validate_css_color(&format!("{path}.text_color"), &config.text_color)
     }
 
     fn validate_system_end_of_day(config: &SystemEndOfDayConfig) -> Result<(), String> {
@@ -399,8 +703,8 @@ impl ConfigLoader {
     }
 
     fn validate_overtime(config: &OvertimeStateConfig) -> Result<(), String> {
-        Self::validate_hex_color("state.overtime.text_color", &config.text_color)?;
-        Self::validate_hex_color("state.overtime.background_color", &config.background_color)
+        Self::validate_css_color("state.overtime.text_color", &config.text_color)?;
+        Self::validate_css_color("state.overtime.background_color", &config.background_color)
     }
 
     fn validate_ratio(path: &str, ratio: Option<f64>) -> Result<(), String> {
@@ -415,19 +719,55 @@ impl ConfigLoader {
         Ok(())
     }
 
-    fn validate_hex_color(path: &str, value: &str) -> Result<(), String> {
-        let bytes = value.as_bytes();
-        // Accept #rrggbb or #rrggbbaa (optional alpha for translucent pills).
-        let valid = (bytes.len() == 7 || bytes.len() == 9)
-            && bytes[0] == b'#'
-            && bytes[1..].iter().all(|byte| byte.is_ascii_hexdigit());
+    fn validate_css_color(path: &str, value: &str) -> Result<(), String> {
+        let value = value.trim();
 
-        if valid {
+        if Self::is_valid_hex_color(value) {
+            return Ok(());
+        }
+
+        let Some(inner) = value
+            .strip_prefix("rgba(")
+            .and_then(|value| value.strip_suffix(')'))
+        else {
+            return Err(format!("{path} must be a valid rgba(red, green, blue, alpha), #RRGGBB, or #RRGGBBAA color."));
+        };
+
+        let parts: Vec<&str> = inner.split(',').map(str::trim).collect();
+        if parts.len() != 4 {
+            return Err(format!("{path} must be a valid rgba(red, green, blue, alpha), #RRGGBB, or #RRGGBBAA color."));
+        }
+
+        for channel in &parts[0..3] {
+            channel.parse::<u8>().map_err(|_| {
+                format!("{path} RGB channels must be whole numbers between 0 and 255.")
+            })?;
+        }
+
+        let alpha = parts[3]
+            .parse::<f64>()
+            .map_err(|_| format!("{path} alpha must be a number between 0.0 and 1.0."))?;
+
+        if alpha.is_finite() && (0.0..=1.0).contains(&alpha) {
             Ok(())
         } else {
-            Err(format!(
-                "{path} must be a valid #rrggbb or #rrggbbaa color."
-            ))
+            Err(format!("{path} alpha must be between 0.0 and 1.0."))
         }
+    }
+
+    fn is_valid_hex_color(value: &str) -> bool {
+        let Some(hex) = value.strip_prefix('#') else {
+            return false;
+        };
+
+        matches!(hex.len(), 6 | 8) && hex.chars().all(|character| character.is_ascii_hexdigit())
+    }
+
+    fn validate_optional_css_color(path: &str, value: &Option<String>) -> Result<(), String> {
+        if let Some(value) = value {
+            Self::validate_css_color(path, value)?;
+        }
+
+        Ok(())
     }
 }

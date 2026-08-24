@@ -3,13 +3,16 @@
     import { WindowPresenter } from "../../desktop/WindowPresenter";
     import { SetupInputParser } from "../../modules/workday/SetupInputParser";
     import GrassIcon from "../../components/GrassIcon.svelte";
+    import { DEFAULT_THEME, type ThemeConfig } from "../../config";
 
     export let startTime = "";
     export let duration = "";
     export let error = "";
     export let disabled = false;
+    export let theme: ThemeConfig = DEFAULT_THEME;
     export let position = "center";
     export let alwaysOnTop = false;
+    export let milkyGlass = false;
     export let onStart: ((input: { startTime: string; duration: string }) => void) | undefined = undefined;
     export let onClose: (() => void) | undefined = undefined;
 
@@ -80,11 +83,24 @@
 </script>
 
 <main class="setup" data-tauri-drag-region="deep">
-    <form class="setup__panel" use:WindowPresenter.present={{ mode: "panel", position, alwaysOnTop }} aria-labelledby="setup-title" onsubmit={(event) => {
-        event.preventDefault();
-        startWorkday();
-    }}>
-        <p class="setup__eyebrow"><GrassIcon size={14} />touchgrass</p>
+    <form
+        class="setup__panel"
+        use:WindowPresenter.present={{ mode: "panel", position, alwaysOnTop, milkyGlass }}
+        style:--setup-background-color={theme.backgroundColor}
+        style:--setup-text-color={theme.textColor}
+        style:--setup-muted-text-color={theme.mutedTextColor}
+        style:--setup-primary-color={theme.primaryColor}
+        style:--setup-primary-text-color={theme.primaryTextColor}
+        style:--setup-border-color={theme.borderColor}
+        style:--setup-input-background-color={theme.inputBackgroundColor}
+        style:--setup-danger-color={theme.dangerColor}
+        aria-labelledby="setup-title"
+        onsubmit={(event) => {
+            event.preventDefault();
+            startWorkday();
+        }}
+    >
+        <p class="setup__eyebrow"><GrassIcon size={14} color={theme.primaryColor} />touchgrass</p>
         <h1 id="setup-title" class="setup__title">Start your workday</h1>
 
         {#if error}
@@ -169,7 +185,8 @@
     .setup__panel {
         width: 340px;
         border-radius: 12px;
-        background: #27272a;
+        background: var(--setup-background-color);
+        color: var(--setup-text-color);
         padding: 24px;
     }
 
@@ -178,7 +195,7 @@
         align-items: center;
         gap: 6px;
         margin: 0 0 8px;
-        color: #86efac;
+        color: var(--setup-primary-color);
         font-size: 0.8rem;
         font-weight: 700;
         text-transform: uppercase;
@@ -192,7 +209,7 @@
 
     .setup__error {
         margin: 0 0 20px;
-        color: #fecaca;
+        color: var(--setup-danger-color);
         font-size: 0.9rem;
         line-height: 1.4;
     }
@@ -208,16 +225,16 @@
     }
 
     .setup__label {
-        color: #d1d5db;
+        color: var(--setup-muted-text-color);
         font-size: 0.9rem;
     }
 
     .setup__input {
         width: 100%;
-        border: 1px solid #52525b;
+        border: 1px solid var(--setup-border-color);
         border-radius: 6px;
-        background: #18181b;
-        color: #fafafa;
+        background: var(--setup-input-background-color);
+        color: var(--setup-text-color);
         padding: 10px 12px;
         font-variant-numeric: tabular-nums;
     }
@@ -227,16 +244,16 @@
         grid-template-columns: 1fr 1fr;
         gap: 6px;
         padding: 4px;
-        border: 1px solid #52525b;
+        border: 1px solid var(--setup-border-color);
         border-radius: 6px;
-        background: #18181b;
+        background: var(--setup-input-background-color);
     }
 
     .setup__segment-option {
         border: 1px solid transparent;
         border-radius: 4px;
         background: transparent;
-        color: #d1d5db;
+        color: var(--setup-muted-text-color);
         padding: 8px 10px;
         font-weight: 600;
         cursor: pointer;
@@ -244,14 +261,14 @@
     }
 
     .setup__segment-option:not(.setup__segment-option--active):hover:not(:disabled) {
-        background: rgba(255, 255, 255, 0.06);
-        color: #f4f4f5;
+        background: color-mix(in srgb, var(--setup-text-color) 8%, transparent);
+        color: var(--setup-text-color);
     }
 
     .setup__segment-option--active {
-        border-color: #86efac;
-        background: rgba(134, 239, 172, 0.16);
-        color: #f0fdf4;
+        border-color: var(--setup-primary-color);
+        background: color-mix(in srgb, var(--setup-primary-color) 18%, transparent);
+        color: var(--setup-text-color);
     }
 
     .setup__segment-option:disabled {
@@ -261,18 +278,18 @@
 
     .setup__summary {
         margin: 0;
-        color: #a1a1aa;
+        color: var(--setup-muted-text-color);
         font-size: 0.9rem;
     }
 
     .setup__summary strong {
-        color: #f4f4f5;
+        color: var(--setup-text-color);
         font-variant-numeric: tabular-nums;
     }
 
     .setup__input:focus {
-        border-color: #86efac;
-        outline: 2px solid rgba(134, 239, 172, 0.24);
+        border-color: var(--setup-primary-color);
+        outline: 2px solid color-mix(in srgb, var(--setup-primary-color) 28%, transparent);
         outline-offset: 1px;
     }
 
@@ -285,10 +302,10 @@
     }
 
     .setup__button {
-        border: 1px solid #86efac;
+        border: 1px solid var(--setup-primary-color);
         border-radius: 6px;
-        background: #86efac;
-        color: #14532d;
+        background: var(--setup-primary-color);
+        color: var(--setup-primary-text-color);
         padding: 9px 14px;
         font-weight: 700;
         transition: filter 0.15s ease;
@@ -303,18 +320,18 @@
     }
 
     .setup__button--secondary {
-        border-color: #52525b;
+        border-color: var(--setup-border-color);
         background: transparent;
-        color: #f4f4f5;
+        color: var(--setup-text-color);
         transition: background-color 0.15s ease, border-color 0.15s ease;
     }
 
     .setup__button--secondary:hover:not(:disabled) {
-        background: rgba(255, 255, 255, 0.08);
-        border-color: #71717a;
+        background: color-mix(in srgb, var(--setup-text-color) 10%, transparent);
+        border-color: color-mix(in srgb, var(--setup-border-color) 70%, var(--setup-text-color));
     }
 
     .setup__button--secondary:active:not(:disabled) {
-        background: rgba(255, 255, 255, 0.12);
+        background: color-mix(in srgb, var(--setup-text-color) 14%, transparent);
     }
 </style>

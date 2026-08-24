@@ -10,12 +10,15 @@
  *
  * Placement (`position`) and whether the window floats above others
  * (`alwaysOnTop`) are both per-presentation, so each state decides independently.
+ * `milkyGlass` requests platform-native blur/acrylic/vibrancy where supported.
  *
  * Re-fits on content size changes. No-op outside Tauri so plain-browser dev
  * keeps working.
  */
 import {
     currentMonitor,
+    Effect,
+    EffectState,
     getCurrentWindow,
     LogicalSize,
     PhysicalPosition,
@@ -23,8 +26,8 @@ import {
 import { Logger } from '../Logger';
 
 export type WindowPresentation =
-    | { mode: 'panel'; position: string; alwaysOnTop: boolean }
-    | { mode: 'overlay'; position: string; alwaysOnTop: boolean };
+    | { mode: 'panel'; position: string; alwaysOnTop: boolean; milkyGlass?: boolean }
+    | { mode: 'overlay'; position: string; alwaysOnTop: boolean; milkyGlass?: boolean };
 
 /** Gap kept between the window and the screen edge, in logical pixels. */
 const EDGE_MARGIN = 16;
@@ -74,7 +77,8 @@ export class WindowPresenter {
         if (
             this.current.mode === next.mode &&
             this.current.position === next.position &&
-            this.current.alwaysOnTop === next.alwaysOnTop
+            this.current.alwaysOnTop === next.alwaysOnTop &&
+            this.current.milkyGlass === next.milkyGlass
         ) {
             return;
         }
@@ -96,9 +100,39 @@ export class WindowPresenter {
             await this.appWindow.setAlwaysOnTop(this.current.alwaysOnTop);
             if (this.destroyed) return;
             await this.appWindow.setSkipTaskbar(this.current.mode === 'overlay');
+            if (this.destroyed) return;
+            await this.applyMilkyGlassEffect();
         } catch (error) {
             void Logger.warn('window', 'Failed to apply window chrome.', error);
         }
+    }
+
+    private async applyMilkyGlassEffect(): Promise<void> {
+        if (!this.current.milkyGlass) {
+            await this.appWindow.clearEffects();
+            return;
+        }
+
+        await this.appWindow.setEffects({
+            effects: this.nativeGlassEffects(),
+            state: EffectState.Active,
+            radius: this.current.mode === 'overlay' ? 999 : 12,
+        });
+    }
+
+    private nativeGlassEffects(): Effect[] {
+        const platform = navigator.platform.toLowerCase();
+        const userAgent = navigator.userAgent.toLowerCase();
+
+        if (platform.includes('mac') || userAgent.includes('mac os')) {
+            return [Effect.HudWindow];
+        }
+
+        if (platform.includes('win') || userAgent.includes('windows')) {
+            return [Effect.Acrylic, Effect.Blur];
+        }
+
+        return [Effect.Blur];
     }
 
     private requestSizeAndPlace(): void {

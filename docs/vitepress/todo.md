@@ -9,7 +9,7 @@
 - [ ] `P3` `UI` | I18N
 - [ ] `P3` `DOCS` | In getting-started in the release build show also where the targets are, how to install the app and where to configure it in linux
 - [ ] `P3` `STATE` | make it possible to run the end of day state and overtime state at the same time (see [notes/state-lifecycle-redesign](/notes/state-lifecycle-redesign) "Future").
-- [ ] `P3` `CONFIG` | Add option to display time on all monitors. If one item is clicked and end of day opens, then none timer or overtime may be displayed.
+- [ ] `P3` `CONFIG` | Add option to display time on all monitors / to mirrow the display. If one item is clicked and end of day opens, then none timer or overtime may be displayed.
 
 ## Backlog v1.0
 
@@ -17,12 +17,13 @@
 
 ## In work
 
-- [ ] `P3` `UI` | Allow the window to be a milky glass. Add also touchgrass.toml switch option for: setup, end of day, timer and overtime state.
 
 ---
 
 ::: details Done
 
+- [x] `P3` `UI` | Allow the window to be a milky glass. Add also touchgrass.toml switch option for: setup, end of day, timer and overtime state. | Note: still not working on X11...
+- [x] `P3` `UI` | have themes (e.g. dark and light themes)
 - [x] `P2` `BUG` | The docs do no longer show the background image.
 - [x] `P1` `BUG` | timer and overtime state are not rendered in the bottom-left corner. 
 - [x] `P1` `LOG` | `timestamp_unix_ms=1787559174196 level=INFO category=startup message="touchgrass backend setup started."` => `[Aug 22 11:01:23] [INFO] [startup] touchgrass backend setup started.`

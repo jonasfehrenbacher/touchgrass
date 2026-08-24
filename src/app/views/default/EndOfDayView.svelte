@@ -1,17 +1,29 @@
 <script lang="ts">
     import { WindowPresenter } from "../../desktop/WindowPresenter";
     import GrassIcon from "../../components/GrassIcon.svelte";
+    import { DEFAULT_THEME, type ThemeConfig } from "../../config";
 
     export let message = "";
+    export let theme: ThemeConfig = DEFAULT_THEME;
     export let position = "center";
     export let alwaysOnTop = false;
+    export let milkyGlass = false;
     export let onDismiss: (() => void) | undefined = undefined;
     export let onFinish: (() => void) | undefined = undefined;
 </script>
 
 <div class="end-of-day" role="dialog" aria-modal="true" aria-labelledby="end-of-day-title" data-tauri-drag-region="deep">
-    <section class="end-of-day__panel" use:WindowPresenter.present={{ mode: "panel", position, alwaysOnTop }}>
-        <span class="end-of-day__icon"><GrassIcon size={20} color="#7de485" /></span>
+    <section
+        class="end-of-day__panel"
+        use:WindowPresenter.present={{ mode: "panel", position, alwaysOnTop, milkyGlass }}
+        style:--end-of-day-background-color={theme.backgroundColor}
+        style:--end-of-day-text-color={theme.textColor}
+        style:--end-of-day-primary-color={theme.primaryColor}
+        style:--end-of-day-primary-text-color={theme.primaryTextColor}
+        style:--end-of-day-border-color={theme.borderColor}
+        style:--end-of-day-danger-color={theme.dangerColor}
+    >
+        <span class="end-of-day__icon"><GrassIcon size={20} color={theme.primaryColor} /></span>
         <p class="end-of-day__eyebrow">Workday ended</p>
         <h2 id="end-of-day-title" class="end-of-day__title">{message}</h2>
         <div class="end-of-day__actions">
@@ -38,7 +50,8 @@
         position: relative;
         width: 360px;
         border-radius: 12px;
-        background: #27272a;
+        background: var(--end-of-day-background-color);
+        color: var(--end-of-day-text-color);
         padding: 24px;
     }
 
@@ -51,7 +64,7 @@
 
     .end-of-day__eyebrow {
         margin: 0 0 8px;
-        color: #fca5a5;
+        color: var(--end-of-day-danger-color);
         font-size: 0.8rem;
         font-weight: 700;
         text-transform: uppercase;
@@ -71,10 +84,10 @@
     }
 
     .end-of-day__button {
-        border: 1px solid #86efac;
+        border: 1px solid var(--end-of-day-primary-color);
         border-radius: 6px;
-        background: #86efac;
-        color: #14532d;
+        background: var(--end-of-day-primary-color);
+        color: var(--end-of-day-primary-text-color);
         padding: 9px 14px;
         font-weight: 700;
         transition: filter 0.15s ease;
@@ -89,18 +102,18 @@
     }
 
     .end-of-day__button--secondary {
-        border-color: #52525b;
+        border-color: var(--end-of-day-border-color);
         background: transparent;
-        color: #f4f4f5;
+        color: var(--end-of-day-text-color);
         transition: background-color 0.15s ease, border-color 0.15s ease;
     }
 
     .end-of-day__button--secondary:hover {
-        background: rgba(255, 255, 255, 0.08);
-        border-color: #71717a;
+        background: color-mix(in srgb, var(--end-of-day-text-color) 10%, transparent);
+        border-color: color-mix(in srgb, var(--end-of-day-border-color) 70%, var(--end-of-day-text-color));
     }
 
     .end-of-day__button--secondary:active {
-        background: rgba(255, 255, 255, 0.12);
+        background: color-mix(in srgb, var(--end-of-day-text-color) 14%, transparent);
     }
 </style>

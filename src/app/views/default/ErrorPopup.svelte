@@ -36,7 +36,7 @@
     }
 
     .error-popup__panel {
-        width: min(520px, calc(100vw - 32px));
+        width: 520px;
         border-radius: 12px;
         background: #27272a;
         padding: 24px;

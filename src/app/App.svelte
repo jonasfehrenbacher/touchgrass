@@ -1,7 +1,7 @@
 <script lang="ts">
     import { getCurrentWindow } from "@tauri-apps/api/window";
     import { onDestroy, onMount } from "svelte";
-    import { ConfigLoader, type AppConfig } from "./config";
+    import { ConfigLoader, DEFAULT_THEME, resolveStateTheme, type AppConfig, type StateThemeConfig, type ThemeConfig } from "./config";
     import { EndOfDayEffects } from "./desktop/EndOfDayEffects";
     import { Logger } from "./Logger";
     import {
@@ -78,6 +78,10 @@
     // so async handlers must check the freshly returned status directly.
     function isTimerScreenStatus(status: WorkdaySessionStatus): boolean {
         return timerScreenStatuses.includes(status);
+    }
+
+    function stateTheme(state: StateThemeConfig): ThemeConfig {
+        return config ? resolveStateTheme(config, state) : DEFAULT_THEME;
     }
 
     onMount(async () => {
@@ -266,16 +270,20 @@
 {:else if renderState.endOfDayVisible && renderState.endOfDayIsEarly && config}
     <EarlyFinishView
         message={config.state.endOfDay.message}
+        theme={stateTheme(config.state.endOfDay)}
         position={config.state.endOfDay.position}
         alwaysOnTop={config.state.endOfDay.alwaysOnTop}
+        milkyGlass={config.state.endOfDay.milkyGlass}
         onContinue={dismissEndOfDay}
         onFinish={finishWorkday}
     />
 {:else if renderState.endOfDayVisible && config}
     <EndOfDayView
         message={config.state.endOfDay.message}
+        theme={stateTheme(config.state.endOfDay)}
         position={config.state.endOfDay.position}
         alwaysOnTop={config.state.endOfDay.alwaysOnTop}
+        milkyGlass={config.state.endOfDay.milkyGlass}
         onDismiss={dismissEndOfDay}
         onFinish={finishWorkday}
     />
@@ -284,8 +292,10 @@
         displayValue={renderState.timerDisplayValue}
         textColor={renderState.timerTextColor}
         backgroundColor={renderState.timerBackgroundColor}
+        theme={stateTheme(config.state.overtime)}
         overlayPosition={config.state.overtime.position}
         alwaysOnTop={config.state.overtime.alwaysOnTop}
+        milkyGlass={config.state.overtime.milkyGlass}
         onClick={requestEndOfDay}
     />
 {:else if isTimerScreen && config}
@@ -293,8 +303,10 @@
         displayValue={renderState.timerDisplayValue}
         textColor={renderState.timerTextColor}
         backgroundColor={renderState.timerBackgroundColor}
+        theme={stateTheme(config.state.timer)}
         overlayPosition={config.state.timer.position}
         alwaysOnTop={config.state.timer.alwaysOnTop}
+        milkyGlass={config.state.timer.milkyGlass}
         onClick={requestEndOfDay}
     />
 {:else}
@@ -303,8 +315,10 @@
         duration={renderState.setupDuration}
         error={renderState.setupError}
         disabled={!session}
+        theme={config ? stateTheme(config.state.setup) : DEFAULT_THEME}
         position={config?.state.setup.position ?? "center"}
         alwaysOnTop={config?.state.setup.alwaysOnTop ?? false}
+        milkyGlass={config?.state.setup.milkyGlass ?? false}
         onStart={startWorkday}
         onClose={closeApp}
     />
