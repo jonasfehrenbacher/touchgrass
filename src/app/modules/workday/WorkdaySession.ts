@@ -334,8 +334,8 @@ class ClosedState extends BaseWorkdayState {
  * Coordinates one active workday session.
  *
  * WorkdaySession is the driver: it owns persistence and the transition table
- * (which routes both user events and state completions), while each
- * {@link WorkdayState} owns its own lifecycle behavior and rendering.
+ * (which routes both user events and state completions), while each workday
+ * state owns its own lifecycle behavior and rendering.
  *
  * It does not render UI. Svelte views consume its render state and emit user
  * actions back into the session.

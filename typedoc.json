@@ -7,6 +7,9 @@
     "tsconfig": "./tsconfig.json",
     "entryPoints": [
         "./src/core/time/index.ts",
+        "./src/core/state/index.ts",
+        "./src/app/config.ts",
+        "./src/app/desktop/index.ts",
         "./src/app/modules/workday/index.ts"
     ],
     "entryPointStrategy": "resolve",

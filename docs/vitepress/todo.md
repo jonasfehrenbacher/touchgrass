@@ -17,14 +17,14 @@
 
 ## In work
 
-- [ ] `P1` `BUG` | timer and overtime state are not rendered in the bottom-left corner. 
-- [ ] `P2` `BUG` | The docs do no longer show the background image.
 - [ ] `P3` `UI` | Allow the window to be a milky glass. Add also touchgrass.toml switch option for: setup, end of day, timer and overtime state.
 
 ---
 
 ::: details Done
 
+- [x] `P2` `BUG` | The docs do no longer show the background image.
+- [x] `P1` `BUG` | timer and overtime state are not rendered in the bottom-left corner. 
 - [x] `P1` `LOG` | `timestamp_unix_ms=1787559174196 level=INFO category=startup message="touchgrass backend setup started."` => `[Aug 22 11:01:23] [INFO] [startup] touchgrass backend setup started.`
 - [x] `P1` `UI` | Allow timer and overtime state to be draggable with mouse (like teh other states are). The button must retain its click event.
 - [x] `P1` `BUG` | App crashes with error: "Bail out! Gdk:ERROR:../../../gdk/x11/gdkdisplay-x11.c:2867:gdk_x11_display_error_trap_pop_internal: assertion failed: (trap->end_sequence == 0) ** Gdk:ERROR:../../../gdk/x11/gdkdisplay-x11.c:2867:gdk_x11_display_error_trap_pop_internal: assertion failed: (trap->end_sequence == 0)"

@@ -22,19 +22,25 @@
     --vp-c-bg-soft: rgba(38, 38, 40, 0.94);
 }
 
-body:has(.VPHome) {
+.VPContent.is-home {
     background-image: url('/images/grass-background.png');
     background-attachment: fixed;
     background-size: cover;
     background-position: center;
+    position: relative;
 }
 
-body:has(.VPHome)::before {
+.VPContent.is-home::before {
     content: '';
-    position: fixed;
+    position: absolute;
     inset: 0;
-    background: rgba(0, 0, 0, 0.9);
+    background: rgba(0, 0, 0, 0.65);
     backdrop-filter: blur(4px);
     z-index: 0;
     pointer-events: none;
+}
+
+.VPContent.is-home > * {
+    position: relative;
+    z-index: 1;
 }

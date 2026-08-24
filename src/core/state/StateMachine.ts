@@ -4,8 +4,8 @@ import { StateTransitionTable, type StateTransition } from "./StateTransitionTab
 /**
  * A finite state machine that also drives each state's lifecycle.
  *
- * Routing is delegated to an internal {@link StateTransitionTable}; on top of
- * that this owns the state objects and calls their lifecycle hooks — `end`/
+ * Routing is delegated to an internal transition table; on top of that this
+ * owns the state objects and calls their lifecycle hooks — `end`/
  * `start` around a transition, and `update`/`finish`/`render` on each tick.
  *
  * This is intentionally more than a textbook FSM: it is the single class a

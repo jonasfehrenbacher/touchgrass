@@ -5,6 +5,14 @@ export interface ClickableWindowDragOptions {
     onClick: () => void;
 }
 
+/**
+ * Svelte action handle returned by {@link WindowDrag.clickable}.
+ */
+export interface ClickableWindowDragHandle {
+    update(options: ClickableWindowDragOptions): void;
+    destroy(): void;
+}
+
 const DRAG_THRESHOLD_PIXELS = 4;
 
 function isTauriAvailable(): boolean {
@@ -22,12 +30,12 @@ export class WindowDrag {
     static clickable(
         node: HTMLElement,
         options: ClickableWindowDragOptions,
-    ): ClickableWindowDrag {
+    ): ClickableWindowDragHandle {
         return new ClickableWindowDrag(node, options);
     }
 }
 
-class ClickableWindowDrag {
+class ClickableWindowDrag implements ClickableWindowDragHandle {
     private options: ClickableWindowDragOptions;
     private dragStart: { x: number; y: number; pointerId: number } | null = null;
     private nativeDragStarted = false;
