@@ -9,7 +9,6 @@
 
 ## Backlog v1.0
 
-- [ ] `P2` `CONFIG` | Add a in-app option to open the touchgrass.toml config file. With that the user does not need to search for that.
 
 ## In work
 
@@ -17,6 +16,7 @@
 
 ::: details Done
 
+- [x] `P2` `CONFIG` | Add a in-app option to open the touchgrass.toml config file (probably best in teh setup view). With that the user does not need to search for that.
 - [x] `P3` `UI` | I18N. Add language option to touchgrass.toml
 - [x] `P3` `UI` | grass generator
 - [x] `P3` `CONFIG` | Add option to display time on all monitors / to mirror the display. Must be disabled by default in touchgrass.toml

@@ -237,6 +237,17 @@ export class ConfigLoader {
     }
 
     /**
+     * Opens the user `touchgrass.toml` with the OS default application.
+     */
+    static openConfigFile(): Promise<void> {
+        if (!this.isTauriAvailable()) {
+            return Promise.reject(new Error('Tauri backend is unavailable.'));
+        }
+
+        return invoke<void>('open_config_file');
+    }
+
+    /**
      * Returns whether the Tauri runtime (and therefore the `invoke` IPC bridge) is present.
      */
     private static isTauriAvailable(): boolean {

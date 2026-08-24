@@ -5,6 +5,7 @@
     import GrassIcon from "../../components/GrassIcon.svelte";
     import { DEFAULT_THEME, type ThemeConfig } from "../../config";
     import { translations as appTranslations, type AppTranslations } from "../../i18n/translations";
+    import settingsIconUrl from "../../../../images/settings_24dp_FFF_FILL0_wght400_GRAD0_opsz24.svg?url";
 
     export let startTime = "";
     export let duration = "";
@@ -17,6 +18,7 @@
     export let translations: AppTranslations["setup"] = appTranslations.en.setup;
     export let onStart: ((input: { startTime: string; duration: string }) => void) | undefined = undefined;
     export let onClose: (() => void) | undefined = undefined;
+    export let onOpenConfig: (() => void) | undefined = undefined;
 
     type StartMode = "current" | "custom";
 
@@ -102,7 +104,23 @@
             startWorkday();
         }}
     >
-        <p class="setup__eyebrow"><GrassIcon size={14} color={theme.primaryColor} />touchgrass</p>
+        <div class="setup__header">
+            <p class="setup__eyebrow"><GrassIcon size={14} color={theme.primaryColor} />touchgrass</p>
+            <button
+                class="setup__icon-button"
+                type="button"
+                aria-label={translations.openConfigFileLabel}
+                title={translations.openConfigFileLabel}
+                disabled={disabled || !onOpenConfig}
+                onclick={onOpenConfig}
+            >
+                <span
+                    class="setup__settings-icon"
+                    style={`--setup-settings-icon: url("${settingsIconUrl}")`}
+                    aria-hidden="true"
+                ></span>
+            </button>
+        </div>
         <h1 id="setup-title" class="setup__title">{translations.title}</h1>
         <p class="setup__description">{translations.description}</p>
 
@@ -193,15 +211,66 @@
         padding: 24px;
     }
 
+    .setup__header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin: 0 0 8px;
+    }
+
     .setup__eyebrow {
         display: flex;
         align-items: center;
         gap: 6px;
-        margin: 0 0 8px;
+        margin: 0;
         color: var(--setup-primary-color);
         font-size: 0.8rem;
         font-weight: 700;
         text-transform: uppercase;
+    }
+
+    .setup__icon-button {
+        display: grid;
+        place-items: center;
+        width: 32px;
+        height: 32px;
+        border: 1px solid var(--setup-border-color);
+        border-radius: 6px;
+        background: transparent;
+        color: var(--setup-muted-text-color);
+        padding: 0;
+        cursor: pointer;
+        transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+
+    .setup__icon-button:hover:not(:disabled) {
+        border-color: color-mix(in srgb, var(--setup-border-color) 70%, var(--setup-text-color));
+        background: color-mix(in srgb, var(--setup-text-color) 10%, transparent);
+        color: var(--setup-text-color);
+    }
+
+    .setup__icon-button:active:not(:disabled) {
+        background: color-mix(in srgb, var(--setup-text-color) 14%, transparent);
+    }
+
+    .setup__icon-button:focus-visible {
+        border-color: var(--setup-primary-color);
+        outline: 2px solid color-mix(in srgb, var(--setup-primary-color) 28%, transparent);
+        outline-offset: 1px;
+    }
+
+    .setup__icon-button:disabled {
+        cursor: default;
+        opacity: 0.6;
+    }
+
+    .setup__settings-icon {
+        width: 18px;
+        height: 18px;
+        background: currentColor;
+        mask: var(--setup-settings-icon) center / contain no-repeat;
+        -webkit-mask: var(--setup-settings-icon) center / contain no-repeat;
     }
 
     .setup__title {

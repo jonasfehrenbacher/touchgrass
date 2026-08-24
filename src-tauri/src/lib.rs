@@ -31,6 +31,13 @@ fn get_config() -> Result<config::AppConfig, String> {
     config::ConfigLoader::load()
 }
 
+/// Opens the user `touchgrass.toml` with the operating system's default handler.
+#[tauri::command]
+fn open_config_file() -> Result<(), String> {
+    let path = config::ConfigLoader::user_config_file_path()?;
+    open_file_with_system_handler(&path)
+}
+
 /// Writes a frontend log entry to the persistent app log.
 #[tauri::command]
 fn log_message(
@@ -41,6 +48,40 @@ fn log_message(
     details: Option<String>,
 ) -> Result<(), String> {
     Logger::from_app(&app)?.log(level, category, message, details)
+}
+
+fn open_file_with_system_handler(path: &std::path::Path) -> Result<(), String> {
+    #[cfg(target_os = "windows")]
+    {
+        return std::process::Command::new("explorer")
+            .arg(path)
+            .spawn()
+            .map(|_| ())
+            .map_err(|error| format!("Failed to open {}: {error}", path.display()));
+    }
+
+    #[cfg(target_os = "linux")]
+    {
+        return std::process::Command::new("xdg-open")
+            .arg(path)
+            .spawn()
+            .map(|_| ())
+            .map_err(|error| format!("Failed to open {}: {error}", path.display()));
+    }
+
+    #[cfg(target_os = "macos")]
+    {
+        return std::process::Command::new("open")
+            .arg(path)
+            .spawn()
+            .map(|_| ())
+            .map_err(|error| format!("Failed to open {}: {error}", path.display()));
+    }
+
+    #[cfg(not(any(target_os = "windows", target_os = "linux", target_os = "macos")))]
+    {
+        Err("Opening the config file is not supported on this platform.".to_string())
+    }
 }
 
 /// Applies configured native desktop integration once the app has started.
@@ -256,6 +297,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             get_config,
+            open_config_file,
             log_message,
             relax_current_window_min_size
         ])

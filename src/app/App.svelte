@@ -199,6 +199,20 @@
         }
     }
 
+    async function openConfigFile(): Promise<void> {
+        try {
+            await Logger.info("config.open", "Opening config file.");
+            await ConfigLoader.openConfigFile();
+        } catch (error) {
+            showAppError(
+                activeTranslations.app.configOpenErrorTitle,
+                activeTranslations.app.configOpenErrorMessage,
+                error,
+                "config.open",
+            );
+        }
+    }
+
     async function startWorkday(input: WorkdayStartInput): Promise<void> {
         if (!session) {
             renderState = WorkdaySession.initialRenderState(
@@ -439,5 +453,6 @@
         translations={activeTranslations.setup}
         onStart={startWorkday}
         onClose={closeApp}
+        onOpenConfig={openConfigFile}
     />
 {/if}

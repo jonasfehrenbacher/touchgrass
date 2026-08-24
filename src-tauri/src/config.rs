@@ -551,12 +551,19 @@ pub struct ConfigLoader;
 impl ConfigLoader {
     /// Loads the runtime configuration from the user config directory.
     pub fn load() -> Result<AppConfig, String> {
-        let path = Self::config_path()?;
-        Self::ensure_config_file(&path)?;
+        let path = Self::user_config_file_path()?;
         let source = Self::read_source(&path)?;
         let config = Self::parse(&path, &source)?;
 
         Self::validate_config(config)
+    }
+
+    /// Returns the user configuration file path, creating the file when missing.
+    pub fn user_config_file_path() -> Result<PathBuf, String> {
+        let path = Self::config_path()?;
+        Self::ensure_config_file(&path)?;
+
+        Ok(path)
     }
 
     fn config_path() -> Result<PathBuf, String> {
