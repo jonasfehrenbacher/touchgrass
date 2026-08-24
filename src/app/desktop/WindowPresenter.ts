@@ -15,6 +15,7 @@
  * Re-fits on content size changes. No-op outside Tauri so plain-browser dev
  * keeps working.
  */
+import { invoke } from '@tauri-apps/api/core';
 import {
     currentMonitor,
     Effect,
@@ -54,6 +55,7 @@ export class WindowPresenter {
             // window can hug the content on every state.
             try {
                 await this.appWindow.setMinSize(new LogicalSize(1, 1));
+                await invoke('relax_current_window_min_size');
             } catch (error) {
                 void Logger.warn('window', 'Failed to relax minimum window size.', error);
             }

@@ -1,8 +1,16 @@
 <script lang="ts">
+    import type { Event as TauriEvent } from "@tauri-apps/api/event";
     import { getCurrentWindow } from "@tauri-apps/api/window";
     import { onDestroy, onMount } from "svelte";
     import { ConfigLoader, DEFAULT_THEME, resolveStateTheme, type AppConfig, type StateThemeConfig, type ThemeConfig } from "./config";
     import { EndOfDayEffects } from "./desktop/EndOfDayEffects";
+    import {
+        TimerMirrorCoordinator,
+        TIMER_MIRROR_STATE_EVENT,
+        TIMER_MIRROR_WINDOW_QUERY,
+        TIMER_MIRROR_WINDOW_VALUE,
+        type TimerMirrorState,
+    } from "./desktop/TimerMirrorCoordinator";
     import { Logger } from "./Logger";
     import {
         LocalStorageWorkdayPersistence,
@@ -29,14 +37,19 @@
     // The Tauri Store persists to the OS app-data directory and survives restarts;
     // plain-browser dev has no backend, so it falls back to webview localStorage.
     const isTauriAvailable = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+    const isTimerMirrorWindow = new URLSearchParams(window.location.search).get(TIMER_MIRROR_WINDOW_QUERY)
+        === TIMER_MIRROR_WINDOW_VALUE;
     const persistence: WorkdayPersistence = isTauriAvailable
         ? new TauriStoreWorkdayPersistence()
         : new LocalStorageWorkdayPersistence();
     const timerScreenStatuses: WorkdaySessionStatus[] = ["running", "endOfDayPrompt", "overtime"];
+    const timerMirrorCoordinator = isTauriAvailable && !isTimerMirrorWindow
+        ? new TimerMirrorCoordinator()
+        : null;
 
     // Dev-only helper: run `touchgrass.reset()` in the webview console to clear the
     // persisted workday and reload. Stripped from production builds.
-    if (import.meta.env.DEV) {
+    if (import.meta.env.DEV && !isTimerMirrorWindow) {
         (window as unknown as { touchgrass?: unknown }).touchgrass = {
             reset(): void {
                 Promise.resolve(persistence.clear()).then(() => location.reload());
@@ -50,6 +63,8 @@
     let timerInterval: number | null = null;
     let endOfDayNotified = false;
     let appError: AppErrorState | null = null;
+    let mirrorState: TimerMirrorState | null = null;
+    let stopTimerMirrorListener: (() => void) | null = null;
 
     // Svelte reruns this reactive statement whenever renderState.status changes.
     $: isTimerScreen = timerScreenStatuses.includes(renderState.status);
@@ -58,6 +73,13 @@
     // the actual end of day, and re-arm when it returns to setup.
     $: if (config) {
         handleEndOfDayEffects(renderState, config);
+    }
+
+    $: if (config && timerMirrorCoordinator) {
+        const mirrorTheme = renderState.status === "overtime"
+            ? stateTheme(config.state.overtime)
+            : stateTheme(config.state.timer);
+        void timerMirrorCoordinator.sync(renderState, config, mirrorTheme);
     }
 
     function handleEndOfDayEffects(state: WorkdaySessionRenderState, loadedConfig: AppConfig): void {
@@ -85,6 +107,16 @@
     }
 
     onMount(async () => {
+        if (isTimerMirrorWindow) {
+            stopTimerMirrorListener = await getCurrentWindow().listen<TimerMirrorState>(
+                TIMER_MIRROR_STATE_EVENT,
+                (event: TauriEvent<TimerMirrorState>) => {
+                    mirrorState = event.payload;
+                },
+            );
+            return;
+        }
+
         try {
             await Logger.info("startup", "Loading configuration.");
             config = await ConfigLoader.load();
@@ -109,6 +141,8 @@
 
     onDestroy(() => {
         stopTimerUpdates();
+        stopTimerMirrorListener?.();
+        void timerMirrorCoordinator?.destroy();
     });
 
     // The session's `closed` state is terminal but platform-agnostic: it cannot
@@ -258,7 +292,29 @@
     }
 </script>
 
-{#if appError}
+{#if isTimerMirrorWindow}
+    {#if mirrorState?.status === "overtime"}
+        <OvertimeView
+            displayValue={mirrorState.displayValue}
+            textColor={mirrorState.textColor}
+            backgroundColor={mirrorState.backgroundColor}
+            theme={mirrorState.theme}
+            overlayPosition={mirrorState.overlayPosition}
+            alwaysOnTop={mirrorState.alwaysOnTop}
+            milkyGlass={mirrorState.milkyGlass}
+        />
+    {:else if mirrorState}
+        <RunTimerView
+            displayValue={mirrorState.displayValue}
+            textColor={mirrorState.textColor}
+            backgroundColor={mirrorState.backgroundColor}
+            theme={mirrorState.theme}
+            overlayPosition={mirrorState.overlayPosition}
+            alwaysOnTop={mirrorState.alwaysOnTop}
+            milkyGlass={mirrorState.milkyGlass}
+        />
+    {/if}
+{:else if appError}
     <ErrorPopup
         title={appError.title}
         message={appError.message}

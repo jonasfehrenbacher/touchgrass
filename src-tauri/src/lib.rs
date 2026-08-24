@@ -174,40 +174,34 @@ impl DesktopIntegration {
     }
 }
 
-/// Relaxes the minimum size request on the GTK window and every descendant
-/// widget (including the WebKitGTK webview).
+/// Relaxes the minimum size request on the GTK webview.
 ///
 /// On Linux the webview widget requests a minimum size (~230px) that window-level
 /// min-size hints can't override, which stops the frameless window from shrinking
 /// to small content like the timer pill. Forcing every widget's size request to
 /// 1x1 lets the frontend size the window to its content on every state.
 #[cfg(target_os = "linux")]
-fn relax_min_window_size(app: &tauri::App) {
+fn relax_webview_min_size(window: &tauri::WebviewWindow) -> Result<(), String> {
     use gtk::prelude::*;
-    use tauri::Manager;
 
-    let Some(window) = app.get_webview_window("main") else {
-        return;
-    };
-
-    if let Err(error) = window.with_webview(|webview| {
-        // Only relax WebKitGTK's size request.
-        webview.inner().set_size_request(1, 1);
-    }) {
-        let handle = app.handle().clone();
-        if let Ok(logger) = Logger::from_app(&handle) {
-            let _ = logger.log(
-                "ERROR",
-                "window",
-                "Failed to access webview while relaxing minimum size.",
-                Some(error.to_string()),
-            );
-        }
-    }
+    window
+        .with_webview(|webview| {
+            // Only relax WebKitGTK's size request.
+            webview.inner().set_size_request(1, 1);
+        })
+        .map_err(|error| format!("failed to access webview while relaxing minimum size: {error}"))
 }
 
 #[cfg(not(target_os = "linux"))]
-fn relax_min_window_size(_app: &tauri::App) {}
+fn relax_webview_min_size(_window: &tauri::WebviewWindow) -> Result<(), String> {
+    Ok(())
+}
+
+/// Relaxes the minimum size request for the window that invoked this command.
+#[tauri::command]
+fn relax_current_window_min_size(window: tauri::WebviewWindow) -> Result<(), String> {
+    relax_webview_min_size(&window)
+}
 
 /// Starts the Tauri application.
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -242,15 +236,29 @@ pub fn run() {
             }
 
             DesktopIntegration::apply(app);
-            relax_min_window_size(app);
             if let (Some(window), Some(icon)) =
                 (app.get_webview_window("main"), app.default_window_icon())
             {
+                if let Err(error) = relax_webview_min_size(&window) {
+                    let handle = app.handle().clone();
+                    if let Ok(logger) = Logger::from_app(&handle) {
+                        let _ = logger.log(
+                            "ERROR",
+                            "window",
+                            "Failed to relax main webview minimum size.",
+                            Some(error),
+                        );
+                    }
+                }
                 let _ = window.set_icon(icon.clone());
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![get_config, log_message])
+        .invoke_handler(tauri::generate_handler![
+            get_config,
+            log_message,
+            relax_current_window_min_size
+        ])
         .run(tauri::generate_context!())
         .expect("failed to run touchgrass");
 }

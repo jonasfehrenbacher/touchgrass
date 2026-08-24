@@ -79,6 +79,7 @@ impl Defaults {
     const SYSTEM_NOTIFICATION: bool = true;
     const SYSTEM_SOUND: bool = true;
     const SYSTEM_SOUND_VOLUME: f64 = 0.2;
+    const DISPLAY_MIRROR_TIMER_ON_ALL_MONITORS: bool = false;
 }
 
 /**********************************************************************************************************
@@ -414,6 +415,8 @@ pub struct SystemConfig {
     pub autostart: AutostartConfig,
     /// Native effects fired at end of day.
     pub end_of_day: SystemEndOfDayConfig,
+    /// Desktop display behavior.
+    pub display: SystemDisplayConfig,
 }
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -454,6 +457,22 @@ impl Default for SystemEndOfDayConfig {
             sound: Defaults::SYSTEM_SOUND,
             sound_volume: Defaults::SYSTEM_SOUND_VOLUME,
             sound_file: None,
+        }
+    }
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(default, rename_all(serialize = "camelCase"))]
+/// Desktop display behavior.
+pub struct SystemDisplayConfig {
+    /// Whether timer overlays should be mirrored to every connected monitor.
+    pub mirror_timer_on_all_monitors: bool,
+}
+
+impl Default for SystemDisplayConfig {
+    fn default() -> Self {
+        Self {
+            mirror_timer_on_all_monitors: Defaults::DISPLAY_MIRROR_TIMER_ON_ALL_MONITORS,
         }
     }
 }

@@ -10,16 +10,15 @@
 ## Backlog v1.0
 
 - [ ] `P3` `UI` | I18N. Add language option to touchgrass.toml
-- [ ] `P3` `CONFIG` | Add option to display time on all monitors / to mirrow the display. Must be disabled by default in tougrass.toml
-- [ ] `P1` `UI` | early finish view should show how long the user worked and how much time would still be left. Maybe a `Working time: 4h 30 Min 12 Sec / 6h 10 Min 0 Sec` and a `Remaining time: 1h 39 Min 48 Sec` bellow would be good. Further more the end of day state should show `You worked for 6h 12 Min.` and bellow `Overtime: 2 Min` for example. Something like that. The time must update and be highlighted.
 
 ## In work
-
 
 ---
 
 ::: details Done
 
+- [x] `P3` `CONFIG` | Add option to display time on all monitors / to mirror the display. Must be disabled by default in touchgrass.toml
+- [x] `P1` `UI` | early finish view should show how long the user worked and how much time would still be left. Maybe a `Working time: 4h 30 Min 12 Sec / 6h 10 Min 0 Sec` and a `Remaining time: 1h 39 Min 48 Sec` bellow would be good. Further more the end of day state should show `You worked for 6h 12 Min.` and bellow `Overtime: 2 Min` for example. Something like that. The time must update and be highlighted.
 - [x] `P3` `DOCS` | In getting-started in the release build show also where the targets are, how to install the app and where to configure it in linux
 - [x] `P3` `BUILD` | Test on windows
 - [x] `P3` `UI` | Allow the window to be a milky glass. Add also touchgrass.toml switch option for: setup, end of day, timer and overtime state. | Note: still not working on X11...

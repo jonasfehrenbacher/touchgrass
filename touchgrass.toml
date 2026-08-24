@@ -90,6 +90,11 @@ milky_glass = true
 [system.autostart]
 enabled = true
 
+[system.display]
+# Mirror the compact timer overlay to every connected monitor.
+# The main timer stays interactive; mirrored copies are display-only.
+mirror_timer_on_all_monitors = false
+
 [system.end_of_day]
 notification = true
 sound = true
