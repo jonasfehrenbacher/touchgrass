@@ -19,6 +19,10 @@ use std::{
 const CONFIG_DIR_NAME: &str = "com.fehrenworks.touchgrass";
 const CONFIG_FILE_NAME: &str = "touchgrass.toml";
 const DEFAULT_CONFIG_SOURCE: &str = include_str!("../../touchgrass.toml");
+#[cfg(debug_assertions)]
+const DEV_SYNC_CONFIG_ENV_VAR: &str = "TOUCHGRASS_DEV_SYNC_CONFIG";
+#[cfg(debug_assertions)]
+const ENV_FILE_NAME: &str = ".env";
 
 /******************************************************************************************************************
 
@@ -627,7 +631,7 @@ impl ConfigLoader {
     /// Returns the user configuration file path, creating the file when missing.
     pub fn user_config_file_path() -> Result<PathBuf, String> {
         let path = Self::config_path()?;
-        Self::ensure_config_file(&path)?;
+        Self::prepare_config_file(&path)?;
 
         Ok(path)
     }
@@ -667,19 +671,117 @@ impl ConfigLoader {
         Ok(config_root)
     }
 
+    fn prepare_config_file(path: &Path) -> Result<(), String> {
+        #[cfg(debug_assertions)]
+        {
+            if Self::dev_sync_config_enabled()? {
+                Self::copy_local_config_file(path)?;
+                return Ok(());
+            }
+        }
+
+        Self::ensure_config_file(path)
+    }
+
     fn ensure_config_file(path: &Path) -> Result<(), String> {
         if path.exists() {
             return Ok(());
         }
 
+        Self::ensure_config_directory(path)?;
+        fs::write(path, DEFAULT_CONFIG_SOURCE)
+            .map_err(|error| format!("Failed to create {}: {error}", path.display()))
+    }
+
+    fn ensure_config_directory(path: &Path) -> Result<(), String> {
         let directory = path
             .parent()
             .ok_or_else(|| format!("Failed to find config directory for {}.", path.display()))?;
 
         fs::create_dir_all(directory)
-            .map_err(|error| format!("Failed to create {}: {error}", directory.display()))?;
-        fs::write(path, DEFAULT_CONFIG_SOURCE)
-            .map_err(|error| format!("Failed to create {}: {error}", path.display()))
+            .map_err(|error| format!("Failed to create {}: {error}", directory.display()))
+    }
+
+    #[cfg(debug_assertions)]
+    fn copy_local_config_file(path: &Path) -> Result<(), String> {
+        let local_path = Self::local_config_file_path()?;
+        let source = fs::read_to_string(&local_path)
+            .map_err(|error| format!("Failed to read {}: {error}", local_path.display()))?;
+
+        Self::ensure_config_directory(path)?;
+        fs::write(path, source)
+            .map_err(|error| format!("Failed to copy config to {}: {error}", path.display()))
+    }
+
+    #[cfg(debug_assertions)]
+    fn local_config_file_path() -> Result<PathBuf, String> {
+        let tauri_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let repo_root = tauri_dir
+            .parent()
+            .ok_or_else(|| "Failed to find repository root for dev config sync.".to_string())?;
+
+        Ok(repo_root.join(CONFIG_FILE_NAME))
+    }
+
+    #[cfg(debug_assertions)]
+    fn env_file_path() -> Result<PathBuf, String> {
+        let tauri_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let repo_root = tauri_dir
+            .parent()
+            .ok_or_else(|| "Failed to find repository root for dev config sync.".to_string())?;
+
+        Ok(repo_root.join(ENV_FILE_NAME))
+    }
+
+    #[cfg(debug_assertions)]
+    fn dev_sync_config_enabled() -> Result<bool, String> {
+        if let Some(value) = env::var_os(DEV_SYNC_CONFIG_ENV_VAR) {
+            return Self::parse_env_bool(DEV_SYNC_CONFIG_ENV_VAR, &value.to_string_lossy());
+        }
+
+        let path = Self::env_file_path()?;
+        let source = match fs::read_to_string(&path) {
+            Ok(source) => source,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(false),
+            Err(error) => return Err(format!("Failed to read {}: {error}", path.display())),
+        };
+
+        for line in source.lines() {
+            let line = line.trim();
+
+            if line.is_empty() || line.starts_with('#') {
+                continue;
+            }
+
+            let line = line.strip_prefix("export ").unwrap_or(line).trim_start();
+            let Some((key, value)) = line.split_once('=') else {
+                continue;
+            };
+
+            if key.trim() == DEV_SYNC_CONFIG_ENV_VAR {
+                return Self::parse_env_bool(key.trim(), Self::trim_env_value(value));
+            }
+        }
+
+        Ok(false)
+    }
+
+    #[cfg(debug_assertions)]
+    fn trim_env_value(value: &str) -> &str {
+        value
+            .trim()
+            .trim_matches(|character| character == '"' || character == '\'')
+    }
+
+    #[cfg(debug_assertions)]
+    fn parse_env_bool(name: &str, value: &str) -> Result<bool, String> {
+        match value.trim().to_ascii_lowercase().as_str() {
+            "true" | "1" | "yes" | "on" => Ok(true),
+            "false" | "0" | "no" | "off" => Ok(false),
+            _ => Err(format!(
+                "Invalid {name} value \"{value}\". Use true or false."
+            )),
+        }
     }
 
     fn read_source(path: &Path) -> Result<String, String> {

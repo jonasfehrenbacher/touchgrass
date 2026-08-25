@@ -12,12 +12,12 @@
 
 ## In work
 
-- [ ] `P3` `CONFIG` | In dev mode always copy the local touchgrass.toml to the system path. Have also a boolean with which I can switch thsi on or off. The boolean may not be in touchgrass.toml.
 
 ---
 
 ::: details Done
 
+- [x] `P3` `CONFIG` | In dev mode always copy the local touchgrass.toml to the system path. Have also a boolean with which I can switch thsi on or off. The boolean may not be in touchgrass.toml.
 - [x] `P3` `LOG` | On error message popup add a icon that links to the log file. Maybe also config file.
 - [x] `P2` `UI` | Add a small tooltip icon next to "Start time" in the setup view which shows on hover a description about what current time and custom time is. Do the same for "Work duration" (maybe saing that it includes the total time: worktime and break time).
 - [x] `P1` `UI` | Window orientates always to the configured position on a change, but after a new state is entered set the position once and then the user may move the window.
