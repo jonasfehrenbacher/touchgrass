@@ -3,6 +3,7 @@
     import { WindowPresenter } from "../../desktop/WindowPresenter";
     import { SetupInputParser } from "../../modules/workday/SetupInputParser";
     import GrassIcon from "../../components/GrassIcon.svelte";
+    import Tooltip from "./Tooltip.svelte";
     import { DEFAULT_THEME, type ThemeConfig } from "../../config";
     import { translations as appTranslations, type AppTranslations } from "../../i18n/translations";
     import settingsIconUrl from "../../../../images/settings_24dp_FFF_FILL0_wght400_GRAD0_opsz24.svg?url";
@@ -130,7 +131,14 @@
 
         <div class="setup__fields">
             <div class="setup__field">
-                <span class="setup__label">{translations.startTimeLabel}</span>
+                <span class="setup__label-row">
+                    <span class="setup__label">{translations.startTimeLabel}</span>
+                    <Tooltip
+                        id="setup-start-time-tooltip"
+                        label={translations.startTimeTooltipLabel}
+                        text={translations.startTimeTooltip}
+                    />
+                </span>
                 <div class="setup__segment" role="radiogroup" aria-label={translations.startTimeGroupLabel}>
                     <button
                         type="button"
@@ -167,9 +175,17 @@
                 {/if}
             </div>
 
-            <label class="setup__field">
-                <span class="setup__label">{translations.workDurationLabel}</span>
+            <div class="setup__field">
+                <span class="setup__label-row">
+                    <label class="setup__label" for="setup-work-duration-input">{translations.workDurationLabel}</label>
+                    <Tooltip
+                        id="setup-work-duration-tooltip"
+                        label={translations.workDurationTooltipLabel}
+                        text={translations.workDurationTooltip}
+                    />
+                </span>
                 <input
+                    id="setup-work-duration-input"
                     class="setup__input"
                     type="text"
                     bind:value={draftDuration}
@@ -178,7 +194,7 @@
                     disabled={disabled}
                     required
                 />
-            </label>
+            </div>
 
             {#if endPreview}
                 <p class="setup__summary">{translations.sessionEndsAt} <strong>{endPreview}</strong></p>
@@ -306,6 +322,13 @@
     .setup__label {
         color: var(--setup-muted-text-color);
         font-size: 0.9rem;
+    }
+
+    .setup__label-row {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        width: fit-content;
     }
 
     .setup__input {
