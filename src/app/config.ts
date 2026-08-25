@@ -59,6 +59,7 @@ export interface TimerStateConfig extends StateThemeConfig {
 
 export type GrassBorderEdge = "left" | "top" | "right" | "bottom";
 export type GrassBorderMonitorMode = "main" | "all";
+export type GrassBorderGrowthState = "timer" | "overtime";
 export type GrassBorderGenerationPattern =
     | "ordered"
     | "random"
@@ -71,10 +72,12 @@ export type GrassBorderGenerationPattern =
 
 export interface GrassBorderConfig {
     enabled: boolean;
+    growthState: GrassBorderGrowthState;
     borders: GrassBorderEdge[];
     monitors: GrassBorderMonitorMode;
     iconSize: number;
     maxIcons: number;
+    overtimeGrowthDurationSeconds: number;
     generationPattern: GrassBorderGenerationPattern;
     fadeIn: boolean;
     fadeInDurationMs: number;
@@ -208,10 +211,12 @@ export class ConfigLoader {
                 backgroundColor: 'rgba(18, 18, 18, 0.94)',
                 grassBorder: {
                     enabled: true,
+                    growthState: 'timer',
                     borders: ['left', 'top', 'right', 'bottom'],
                     monitors: 'main',
                     iconSize: 32,
                     maxIcons: 96,
+                    overtimeGrowthDurationSeconds: 3600,
                     generationPattern: 'ordered',
                     fadeIn: true,
                     fadeInDurationMs: 600,

@@ -49,19 +49,22 @@ position = "center"
 # Whether the setup window should stay above other windows.
 always_on_top = true
 # Whether the setup window should request OS-native blur/acrylic/vibrancy.
-milky_glass = true
+milky_glass = false
 
 [state.timer]
 position = "bottom-left"
 always_on_top = true
 show_seconds = true
 # Whether the timer window should request OS-native blur/acrylic/vibrancy.
-milky_glass = true
+milky_glass = false
 background_color = "rgba(18, 18, 18, 0.94)"
 
 [state.timer.grass_border]
 # Draw grass icons along the screen border as the workday progresses.
 enabled = true
+# Which state drives grass growth. Valid values: timer, overtime.
+# timer keeps the current behavior: grow until overtime starts, then stay full.
+growth_state = "overtime"
 # Screen borders that receive grass icons. Valid values: left, top, right, bottom.
 borders = ["left", "top", "right", "bottom"]
 # Where the border grass appears. Valid values: main, all.
@@ -70,6 +73,8 @@ monitors = "main"
 icon_size = 32
 # Maximum number of grass icons shown at full progress.
 max_icons = 96
+# Overtime growth span, in seconds, when growth_state = "overtime".
+overtime_growth_duration_seconds = 1800
 # How grass positions are revealed.
 # Valid values: ordered, random, random_alternating_borders, random_exponential,
 # center_out, corners_in, balanced, clustered.
@@ -98,7 +103,7 @@ text_color = "rgba(249, 115, 22, 1)"
 position = "bottom-left"
 always_on_top = true
 show_seconds = true
-milky_glass = true
+milky_glass = false
 text_color = "rgba(244, 244, 245, 1)"
 muted_text_color = "rgba(161, 161, 170, 1)"
 background_color = "rgba(18, 18, 18, 0.94)"
@@ -109,14 +114,14 @@ text_color = "rgba(244, 63, 94, 1)"
 background_color = "rgba(18, 18, 18, 0.94)"
 position = "bottom-left"
 always_on_top = true
-milky_glass = true
+milky_glass = false
 
 [state.end_of_day]
 show_popup = true
 message = "Touch grass."
 position = "center"
 always_on_top = true
-milky_glass = true
+milky_glass = false
 
 [system.autostart]
 enabled = true

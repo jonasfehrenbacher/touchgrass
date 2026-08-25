@@ -43,6 +43,9 @@ export interface WorkdaySessionRenderState {
     timerTextColor: string;
     timerBackgroundColor: string;
     timerProgressRatio: number;
+    timerElapsedSeconds: number;
+    timerPlannedSeconds: number;
+    timerOvertimeSeconds: number;
     timerGenerationSeed: number;
     endOfDayVisible: boolean;
     endOfDayIsEarly: boolean;
@@ -220,6 +223,9 @@ class SessionContext {
             timerTextColor: "",
             timerBackgroundColor: this.config.state.timer.backgroundColor,
             timerProgressRatio: 0,
+            timerElapsedSeconds: 0,
+            timerPlannedSeconds: 0,
+            timerOvertimeSeconds: 0,
             timerGenerationSeed: 0,
             endOfDayVisible: false,
             endOfDayIsEarly: false,
@@ -302,6 +308,7 @@ class SessionContext {
             ...this.summaryRender(now),
             timerTextColor: tier.textColor,
             timerProgressRatio: this.elapsedRatio(now),
+            ...this.numericTimerRender(now),
             timerGenerationSeed: this.generationSeed(),
         };
     }
@@ -327,7 +334,27 @@ class SessionContext {
             timerTextColor: this.config.state.overtime.textColor,
             timerBackgroundColor: this.config.state.overtime.backgroundColor,
             timerProgressRatio: 1,
+            ...this.numericTimerRender(now),
             timerGenerationSeed: this.generationSeed(),
+        };
+    }
+
+    private numericTimerRender(now: Date): Pick<
+        WorkdaySessionRenderState,
+        "timerElapsedSeconds" | "timerPlannedSeconds" | "timerOvertimeSeconds"
+    > {
+        if (!this.workday) {
+            return {
+                timerElapsedSeconds: 0,
+                timerPlannedSeconds: 0,
+                timerOvertimeSeconds: 0,
+            };
+        }
+
+        return {
+            timerElapsedSeconds: this.elapsedTime(now).asSeconds(),
+            timerPlannedSeconds: this.workday.duration.asSeconds(),
+            timerOvertimeSeconds: this.timer().getOvertime(now).asSeconds(),
         };
     }
 
@@ -581,6 +608,9 @@ export class WorkdaySession
             timerTextColor: "",
             timerBackgroundColor: "",
             timerProgressRatio: 0,
+            timerElapsedSeconds: 0,
+            timerPlannedSeconds: 0,
+            timerOvertimeSeconds: 0,
             timerGenerationSeed: 0,
             endOfDayVisible: false,
             endOfDayIsEarly: false,

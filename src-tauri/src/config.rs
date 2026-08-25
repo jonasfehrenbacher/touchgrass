@@ -67,8 +67,10 @@ impl Defaults {
     const TIMER_MILKY_GLASS: bool = true;
     const TIMER_BACKGROUND_COLOR: &'static str = "rgba(18, 18, 18, 0.94)";
     const TIMER_GRASS_BORDER_ENABLED: bool = true;
+    const TIMER_GRASS_BORDER_GROWTH_STATE: &'static str = "timer";
     const TIMER_GRASS_BORDER_ICON_SIZE: i64 = 32;
     const TIMER_GRASS_BORDER_MAX_ICONS: i64 = 96;
+    const TIMER_GRASS_BORDER_OVERTIME_GROWTH_DURATION_SECONDS: i64 = 3600;
     const TIMER_GRASS_BORDER_MONITORS: &'static str = "main";
     const TIMER_GRASS_BORDER_GENERATION_PATTERN: &'static str = "ordered";
     const TIMER_GRASS_BORDER_FADE_IN: bool = true;
@@ -372,8 +374,10 @@ impl Default for TimerStateConfig {
 #[serde(default, rename_all(serialize = "camelCase"))]
 /// Desktop border grass indicator configuration.
 pub struct GrassBorderConfig {
-    /// Whether grass border overlay windows should be shown while the timer runs.
+    /// Whether grass border overlay windows should be shown.
     pub enabled: bool,
+    /// Which workday state should drive grass growth.
+    pub growth_state: String,
     /// Screen borders that should receive grass icons.
     pub borders: Vec<String>,
     /// Whether grass should appear on the main monitor or all connected monitors.
@@ -382,6 +386,8 @@ pub struct GrassBorderConfig {
     pub icon_size: i64,
     /// Maximum number of grass icons shown at full progress.
     pub max_icons: i64,
+    /// Overtime duration that completes grass growth in overtime mode.
+    pub overtime_growth_duration_seconds: i64,
     /// Slot generation pattern used when revealing grass icons.
     pub generation_pattern: String,
     /// Whether newly revealed grass icons should fade in.
@@ -394,6 +400,7 @@ impl Default for GrassBorderConfig {
     fn default() -> Self {
         Self {
             enabled: Defaults::TIMER_GRASS_BORDER_ENABLED,
+            growth_state: Defaults::TIMER_GRASS_BORDER_GROWTH_STATE.to_string(),
             borders: vec![
                 "left".to_string(),
                 "top".to_string(),
@@ -403,6 +410,8 @@ impl Default for GrassBorderConfig {
             monitors: Defaults::TIMER_GRASS_BORDER_MONITORS.to_string(),
             icon_size: Defaults::TIMER_GRASS_BORDER_ICON_SIZE,
             max_icons: Defaults::TIMER_GRASS_BORDER_MAX_ICONS,
+            overtime_growth_duration_seconds:
+                Defaults::TIMER_GRASS_BORDER_OVERTIME_GROWTH_DURATION_SECONDS,
             generation_pattern: Defaults::TIMER_GRASS_BORDER_GENERATION_PATTERN.to_string(),
             fade_in: Defaults::TIMER_GRASS_BORDER_FADE_IN,
             fade_in_duration_ms: Defaults::TIMER_GRASS_BORDER_FADE_IN_DURATION_MS,
@@ -1010,6 +1019,7 @@ impl ConfigLoader {
     fn validate_grass_border(config: &GrassBorderConfig) -> Result<(), String> {
         const VALID_BORDERS: [&str; 4] = ["left", "top", "right", "bottom"];
         const VALID_MONITORS: [&str; 2] = ["main", "all"];
+        const VALID_GROWTH_STATES: [&str; 2] = ["timer", "overtime"];
         const VALID_GENERATION_PATTERNS: [&str; 8] = [
             "ordered",
             "random",
@@ -1021,12 +1031,30 @@ impl ConfigLoader {
             "clustered",
         ];
 
+        if !VALID_GROWTH_STATES.contains(&config.growth_state.as_str()) {
+            return Err(
+                "state.timer.grass_border.growth_state must be either 'timer' or 'overtime'."
+                    .to_string(),
+            );
+        }
+
         if config.icon_size <= 0 {
-            return Err("state.timer.grass_border.icon_size must be greater than zero.".to_string());
+            return Err(
+                "state.timer.grass_border.icon_size must be greater than zero.".to_string(),
+            );
         }
 
         if config.max_icons <= 0 {
-            return Err("state.timer.grass_border.max_icons must be greater than zero.".to_string());
+            return Err(
+                "state.timer.grass_border.max_icons must be greater than zero.".to_string(),
+            );
+        }
+
+        if config.overtime_growth_duration_seconds <= 0 {
+            return Err(
+                "state.timer.grass_border.overtime_growth_duration_seconds must be greater than zero."
+                    .to_string(),
+            );
         }
 
         if config.fade_in_duration_ms < 0 {
@@ -1036,7 +1064,9 @@ impl ConfigLoader {
         }
 
         if config.borders.is_empty() {
-            return Err("state.timer.grass_border.borders must define at least one border.".to_string());
+            return Err(
+                "state.timer.grass_border.borders must define at least one border.".to_string(),
+            );
         }
 
         let mut seen_borders: Vec<&str> = Vec::new();

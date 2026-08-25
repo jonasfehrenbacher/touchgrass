@@ -70,15 +70,14 @@ export class GrassBorderCoordinator {
     ): GrassBorderState | null {
         const grassBorder = config.state.timer.grassBorder;
 
-        if (
-            !grassBorder.enabled ||
-            (renderState.status !== "running" && renderState.status !== "overtime")
-        ) {
+        const progressRatio = this.progressRatio(renderState, grassBorder);
+
+        if (!grassBorder.enabled || progressRatio === null) {
             return null;
         }
 
         return {
-            progressRatio: renderState.timerProgressRatio,
+            progressRatio,
             borders: grassBorder.borders,
             iconColor: timerTheme.primaryColor,
             iconSize: grassBorder.iconSize,
@@ -91,6 +90,32 @@ export class GrassBorderCoordinator {
                 ? config.state.overtime.alwaysOnTop
                 : config.state.timer.alwaysOnTop,
         };
+    }
+
+    private progressRatio(
+        renderState: WorkdaySessionRenderState,
+        grassBorder: AppConfig["state"]["timer"]["grassBorder"],
+    ): number | null {
+        if (renderState.status !== "running" && renderState.status !== "overtime") {
+            return null;
+        }
+
+        if (grassBorder.growthState === "timer") {
+            return renderState.timerProgressRatio;
+        }
+
+        if (renderState.status !== "overtime") {
+            return null;
+        }
+
+        if (grassBorder.overtimeGrowthDurationSeconds <= 0) {
+            return 0;
+        }
+
+        return Math.min(
+            1,
+            Math.max(0, renderState.timerOvertimeSeconds / grassBorder.overtimeGrowthDurationSeconds),
+        );
     }
 
     private async ensureWindows(config: AppConfig, payload: GrassBorderState): Promise<void> {
