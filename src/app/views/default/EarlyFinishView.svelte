@@ -24,7 +24,7 @@
 
     $: description = isBeforeStart ? translations.beforeStartDescription : translations.description;
     $: continueButton = isBeforeStart ? translations.keepWaitingButton : translations.continueButton;
-    $: workingTimeValue = `${workedTime} / ${plannedWorkTime}`;
+    $: plannedWorkTimeSuffix = plannedWorkTime ? `/ ${plannedWorkTime}` : "";
 </script>
 
 <div class="early-finish" role="dialog" aria-modal="true" aria-labelledby="early-finish-title" data-tauri-drag-region="deep">
@@ -48,7 +48,7 @@
                 <EarlyFinishMetric label={translations.startsAtLabel} value={startTime} />
                 <EarlyFinishMetric label={translations.workDurationLabel} value={plannedWorkTime} />
             {:else}
-                <EarlyFinishMetric label={translations.workingTimeLabel} value={workingTimeValue} />
+                <EarlyFinishMetric label={translations.workingTimeLabel} value={workedTime} suffix={plannedWorkTimeSuffix} />
                 <EarlyFinishMetric label={translations.remainingTimeLabel} value={remainingTime} emphasized />
             {/if}
         </div>

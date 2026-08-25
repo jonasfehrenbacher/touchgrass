@@ -112,39 +112,38 @@ class TimerTextFormatter {
 }
 
 class DurationSummaryFormatter {
-    constructor(private readonly i18n: I18N) { }
-
-    format(duration: Duration, showSeconds: boolean, roundUp = false): string {
-        const text = this.i18n.translations.workdaySession;
-        const wholeSeconds = this.wholeSeconds(duration, showSeconds, roundUp);
+    formatLive(duration: Duration, roundUp = false): string {
+        const wholeSeconds = Math.max(0, roundUp ? Math.ceil(duration.asSeconds()) : Math.floor(duration.asSeconds()));
         const hours = Math.floor(wholeSeconds / 3600);
         const minutes = Math.floor((wholeSeconds % 3600) / 60);
         const seconds = wholeSeconds % 60;
+
+        return `${this.pad(hours)}:${this.pad(minutes)}:${this.pad(seconds)}`;
+    }
+
+    formatFixed(duration: Duration): string {
+        const wholeSeconds = Math.max(0, Math.floor(duration.asSeconds()));
+        const hours = Math.floor(wholeSeconds / 3600);
+        const minutes = Math.floor((wholeSeconds % 3600) / 60);
         const parts: string[] = [];
 
         if (hours > 0) {
-            parts.push(`${hours}${text.hourUnit}`);
+            parts.push(`${hours}h`);
         }
 
-        parts.push(`${minutes} ${text.minuteUnit}`);
+        if (minutes > 0 || parts.length === 0) {
+            parts.push(`${minutes}m`);
+        }
 
-        if (showSeconds) {
-            parts.push(`${seconds} ${text.secondUnit}`);
+        if (hours === 0 && seconds > 0) {
+            parts.push(`${seconds}s`);
         }
 
         return parts.join(" ");
     }
 
-    private wholeSeconds(duration: Duration, showSeconds: boolean, roundUp: boolean): number {
-        const seconds = Math.max(0, duration.asSeconds());
-
-        if (showSeconds) {
-            return roundUp ? Math.ceil(seconds) : Math.floor(seconds);
-        }
-
-        const minutes = roundUp ? Math.ceil(seconds / 60) : Math.floor(seconds / 60);
-
-        return minutes * 60;
+    private pad(value: number): string {
+        return value.toString().padStart(2, "0");
     }
 }
 
@@ -179,7 +178,7 @@ class SessionContext {
         now: Date,
         readonly i18n: I18N,
     ) {
-        this.summaryFormatter = new DurationSummaryFormatter(i18n);
+        this.summaryFormatter = new DurationSummaryFormatter();
         this.setupStartTime = SetupInputParser.formatClockTime(now);
         this.setupDuration = SetupInputParser.formatDuration(config.state.setup.defaultDurationSeconds);
     }
@@ -273,11 +272,10 @@ class SessionContext {
         const timer = this.timer();
 
         return {
-            workedDisplayValue: this.summaryFormatter.format(Duration.seconds(0), this.config.state.waitingForStart.showSeconds),
-            plannedWorkDisplayValue: this.summaryFormatter.format(this.workday.duration, this.showSeconds),
-            remainingDisplayValue: this.summaryFormatter.format(
+            workedDisplayValue: this.summaryFormatter.formatLive(Duration.seconds(0)),
+            plannedWorkDisplayValue: this.summaryFormatter.formatFixed(this.workday.duration),
+            remainingDisplayValue: this.summaryFormatter.formatLive(
                 timer.getTimeUntilStart(now),
-                this.config.state.waitingForStart.showSeconds,
                 true,
             ),
             overtimeDisplayValue: "",
@@ -348,10 +346,10 @@ class SessionContext {
         const timer = this.timer();
 
         return {
-            workedDisplayValue: this.summaryFormatter.format(this.elapsedTime(now), this.showSeconds),
-            plannedWorkDisplayValue: this.summaryFormatter.format(this.workday.duration, this.showSeconds),
-            remainingDisplayValue: this.summaryFormatter.format(timer.getRemainingTime(now), this.showSeconds, true),
-            overtimeDisplayValue: this.summaryFormatter.format(timer.getOvertime(now), this.showSeconds),
+            workedDisplayValue: this.summaryFormatter.formatLive(this.elapsedTime(now)),
+            plannedWorkDisplayValue: this.summaryFormatter.formatFixed(this.workday.duration),
+            remainingDisplayValue: this.summaryFormatter.formatLive(timer.getRemainingTime(now), true),
+            overtimeDisplayValue: this.summaryFormatter.formatLive(timer.getOvertime(now)),
         };
     }
 
