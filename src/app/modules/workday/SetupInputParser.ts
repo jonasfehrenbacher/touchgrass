@@ -55,16 +55,6 @@ export class SetupInputParser {
     }
 
     /**
-     * Returns whether a start time falls before the current minute, i.e. in the past.
-     */
-    static isPastStartTime(startTime: Date, now: Date): boolean {
-        const currentMinute = new Date(now);
-        currentMinute.setSeconds(0, 0);
-
-        return startTime.getTime() < currentMinute.getTime();
-    }
-
-    /**
      * Formats a Date as an "HH:MM" clock time.
      */
     static formatClockTime(date: Date): string {

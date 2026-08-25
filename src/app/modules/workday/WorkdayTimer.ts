@@ -3,7 +3,7 @@
  */
 import type { TimerStateConfig, TimerTierConfig } from "../../config";
 import { CountdownTimer } from "../../../core/time/CountdownTimer";
-import type { Duration } from "../../../core/time/Duration";
+import { Duration } from "../../../core/time/Duration";
 import { Workday } from "./Workday";
 
 /**
@@ -11,6 +11,7 @@ import { Workday } from "./Workday";
  */
 export class WorkdayTimer {
     private readonly timer: CountdownTimer;
+    private readonly startTime: Date;
 
     /**
      * Creates a timer for a workday using configured state thresholds.
@@ -19,7 +20,15 @@ export class WorkdayTimer {
         workday: Workday,
         private readonly timerConfig: TimerStateConfig,
     ) {
+        this.startTime = workday.startTime;
         this.timer = new CountdownTimer(workday.duration, workday.startTime);
+    }
+
+    /**
+     * Returns whether the selected workday start time has been reached.
+     */
+    hasStarted(currentTime = new Date()): boolean {
+        return this.getTimeUntilStart(currentTime).asMilliseconds() <= 0;
     }
 
     /**
@@ -42,6 +51,13 @@ export class WorkdayTimer {
      */
     getOvertime(currentTime = new Date()): Duration {
         return this.timer.getOvertime(currentTime);
+    }
+
+    /**
+     * Returns the non-negative time until the selected workday start.
+     */
+    getTimeUntilStart(currentTime = new Date()): Duration {
+        return Duration.milliseconds(Math.max(0, this.startTime.getTime() - currentTime.getTime()));
     }
 
     /**

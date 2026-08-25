@@ -7,8 +7,8 @@ import { Workday } from "./Workday";
 import { WorkdayTimer } from "./WorkdayTimer";
 import type { WorkdayPersistence } from "./persistence/WorkdayPersistence";
 
-export type WorkdaySessionStatus = "setup" | "running" | "endOfDayPrompt" | "overtime" | "closed";
-type WorkdaySessionEvent = "restoreActive" | "start" | "closeSetup" | "showEndOfDay" | "enterOvertime" | "dismissEndOfDay" | "continueRunning" | "finish";
+export type WorkdaySessionStatus = "setup" | "waitingForStart" | "running" | "endOfDayPrompt" | "overtime" | "closed";
+type WorkdaySessionEvent = "restoreWaiting" | "restoreActive" | "startWaiting" | "start" | "closeSetup" | "enterRunning" | "showEndOfDay" | "enterOvertime" | "dismissEndOfDay" | "continueWaiting" | "continueRunning" | "finish";
 
 /**
  * Raw values submitted by SetupView.
@@ -30,6 +30,11 @@ export interface WorkdaySessionRenderState {
     setupStartTime: string;
     setupDuration: string;
     setupError: string;
+    waitingStartDisplayValue: string;
+    waitingCountdownDisplayValue: string;
+    waitingTextColor: string;
+    waitingMutedTextColor: string;
+    waitingBackgroundColor: string;
     timerDisplayValue: string;
     workedDisplayValue: string;
     plannedWorkDisplayValue: string;
@@ -41,16 +46,22 @@ export interface WorkdaySessionRenderState {
     timerGenerationSeed: number;
     endOfDayVisible: boolean;
     endOfDayIsEarly: boolean;
+    endOfDayIsBeforeStart: boolean;
 }
 
 const TRANSITIONS: readonly StateTransition<WorkdaySessionStatus, WorkdaySessionEvent>[] = [
+    { from: "setup", event: "restoreWaiting", to: "waitingForStart" },
     { from: "setup", event: "restoreActive", to: "running" },
+    { from: "setup", event: "startWaiting", to: "waitingForStart" },
     { from: "setup", event: "start", to: "running" },
     { from: "setup", event: "closeSetup", to: "closed" },
+    { from: "waitingForStart", event: "enterRunning", to: "running" },
+    { from: "waitingForStart", event: "showEndOfDay", to: "endOfDayPrompt" },
     { from: "running", event: "showEndOfDay", to: "endOfDayPrompt" },
     { from: "running", event: "enterOvertime", to: "overtime" },
     { from: "running", event: "finish", to: "setup" },
     { from: "endOfDayPrompt", event: "dismissEndOfDay", to: "overtime" },
+    { from: "endOfDayPrompt", event: "continueWaiting", to: "waitingForStart" },
     { from: "endOfDayPrompt", event: "continueRunning", to: "running" },
     { from: "endOfDayPrompt", event: "finish", to: "setup" },
     { from: "overtime", event: "showEndOfDay", to: "endOfDayPrompt" },
@@ -159,6 +170,7 @@ class SessionContext {
     setupError = "";
     endOfDayShown = false;
     endOfDayIsEarly = false;
+    endOfDayIsBeforeStart = false;
     private readonly formatter = new TimerTextFormatter();
     private readonly summaryFormatter: DurationSummaryFormatter;
 
@@ -180,6 +192,13 @@ class SessionContext {
     }
 
     /**
+     * Whether the active workday's selected start time has not arrived yet.
+     */
+    isBeforeWorkdayStart(now: Date): boolean {
+        return !!this.workday && !this.timer().hasStarted(now);
+    }
+
+    /**
      * Default render shape: setup fields and no timer content.
      */
     baseRender(status: WorkdaySessionStatus): WorkdaySessionRenderState {
@@ -188,6 +207,11 @@ class SessionContext {
             setupStartTime: this.setupStartTime,
             setupDuration: this.setupDuration,
             setupError: this.setupError,
+            waitingStartDisplayValue: "",
+            waitingCountdownDisplayValue: "",
+            waitingTextColor: "",
+            waitingMutedTextColor: "",
+            waitingBackgroundColor: this.config.state.waitingForStart.backgroundColor,
             timerDisplayValue: "",
             workedDisplayValue: "",
             plannedWorkDisplayValue: "",
@@ -199,6 +223,64 @@ class SessionContext {
             timerGenerationSeed: 0,
             endOfDayVisible: false,
             endOfDayIsEarly: false,
+            endOfDayIsBeforeStart: false,
+        };
+    }
+
+    /**
+     * Waiting render: selected start clock time plus countdown until it starts.
+     */
+    waitingRender(status: WorkdaySessionStatus, now: Date): WorkdaySessionRenderState {
+        const base = this.baseRender(status);
+
+        if (!this.workday) {
+            return base;
+        }
+
+        const waitingConfig = this.config.state.waitingForStart;
+        const timer = this.timer();
+
+        return {
+            ...base,
+            waitingStartDisplayValue: SetupInputParser.formatClockTime(this.workday.startTime),
+            waitingCountdownDisplayValue: this.formatter.format(
+                timer.getTimeUntilStart(now),
+                waitingConfig.showSeconds,
+                false,
+                false,
+            ),
+            waitingTextColor: waitingConfig.textColor,
+            waitingMutedTextColor: waitingConfig.mutedTextColor,
+            waitingBackgroundColor: waitingConfig.backgroundColor,
+            timerGenerationSeed: this.generationSeed(),
+            ...this.waitingSummaryRender(now),
+        };
+    }
+
+    private waitingSummaryRender(now: Date): Pick<
+        WorkdaySessionRenderState,
+        "workedDisplayValue" | "plannedWorkDisplayValue" | "remainingDisplayValue" | "overtimeDisplayValue"
+    > {
+        if (!this.workday) {
+            return {
+                workedDisplayValue: "",
+                plannedWorkDisplayValue: "",
+                remainingDisplayValue: "",
+                overtimeDisplayValue: "",
+            };
+        }
+
+        const timer = this.timer();
+
+        return {
+            workedDisplayValue: this.summaryFormatter.format(Duration.seconds(0), this.config.state.waitingForStart.showSeconds),
+            plannedWorkDisplayValue: this.summaryFormatter.format(this.workday.duration, this.showSeconds),
+            remainingDisplayValue: this.summaryFormatter.format(
+                timer.getTimeUntilStart(now),
+                this.config.state.waitingForStart.showSeconds,
+                true,
+            ),
+            overtimeDisplayValue: "",
         };
     }
 
@@ -349,8 +431,25 @@ class SetupState extends BaseWorkdayState {
     start(now: Date): void {
         this.ctx.workday = null;
         this.ctx.endOfDayShown = false;
+        this.ctx.endOfDayIsBeforeStart = false;
         this.ctx.setupError = "";
         this.ctx.setupStartTime = SetupInputParser.formatClockTime(now);
+    }
+}
+
+/**
+ * Waiting for a future selected start time. The workday is active and persisted,
+ * but the work countdown does not begin until the selected start timestamp.
+ */
+class WaitingForStartState extends BaseWorkdayState {
+    readonly status = "waitingForStart" as const;
+
+    finish(now: Date): WorkdaySessionEvent | null {
+        return this.ctx.isBeforeWorkdayStart(now) ? null : "enterRunning";
+    }
+
+    render(now: Date): WorkdaySessionRenderState {
+        return this.ctx.waitingRender(this.status, now);
     }
 }
 
@@ -387,6 +486,7 @@ class EndOfDayState extends BaseWorkdayState {
 
     start(now: Date): void {
         this.ctx.endOfDayIsEarly = !this.ctx.hasWorkdayEnded(now);
+        this.ctx.endOfDayIsBeforeStart = this.ctx.endOfDayIsEarly && this.ctx.isBeforeWorkdayStart(now);
 
         if (!this.ctx.endOfDayIsEarly) {
             this.ctx.endOfDayShown = true;
@@ -396,15 +496,23 @@ class EndOfDayState extends BaseWorkdayState {
     update(now: Date): void {
         if (this.ctx.endOfDayIsEarly && this.ctx.hasWorkdayEnded(now)) {
             this.ctx.endOfDayIsEarly = false;
+            this.ctx.endOfDayIsBeforeStart = false;
             this.ctx.endOfDayShown = true;
+        } else if (this.ctx.endOfDayIsEarly) {
+            this.ctx.endOfDayIsBeforeStart = this.ctx.isBeforeWorkdayStart(now);
         }
     }
 
     render(now: Date): WorkdaySessionRenderState {
+        const renderState = this.ctx.endOfDayIsBeforeStart
+            ? this.ctx.waitingRender(this.status, now)
+            : this.ctx.countdownRender(this.status, now);
+
         return {
-            ...this.ctx.countdownRender(this.status, now),
+            ...renderState,
             endOfDayVisible: true,
             endOfDayIsEarly: this.ctx.endOfDayIsEarly,
+            endOfDayIsBeforeStart: this.ctx.endOfDayIsBeforeStart,
         };
     }
 }
@@ -461,6 +569,11 @@ export class WorkdaySession
             setupStartTime,
             setupDuration,
             setupError,
+            waitingStartDisplayValue: "",
+            waitingCountdownDisplayValue: "",
+            waitingTextColor: "",
+            waitingMutedTextColor: "",
+            waitingBackgroundColor: "",
             timerDisplayValue: "",
             workedDisplayValue: "",
             plannedWorkDisplayValue: "",
@@ -472,6 +585,7 @@ export class WorkdaySession
             timerGenerationSeed: 0,
             endOfDayVisible: false,
             endOfDayIsEarly: false,
+            endOfDayIsBeforeStart: false,
         };
     }
 
@@ -488,6 +602,7 @@ export class WorkdaySession
 
         const states: Record<WorkdaySessionStatus, WorkdayState> = {
             setup: new SetupState(this.ctx),
+            waitingForStart: new WaitingForStartState(this.ctx),
             running: new RunningState(this.ctx),
             endOfDayPrompt: new EndOfDayState(this.ctx),
             overtime: new OvertimeState(this.ctx),
@@ -508,6 +623,11 @@ export class WorkdaySession
         }
 
         this.ctx.workday = restoredWorkday;
+
+        if (this.ctx.isBeforeWorkdayStart(now)) {
+            this.machine.send("restoreWaiting", now);
+            return this.tick(now);
+        }
 
         // A workday whose end already passed while the app was closed resumes
         // straight into overtime. The end-of-day popup belongs to the live
@@ -537,11 +657,6 @@ export class WorkdaySession
             return this.machine.render(now);
         }
 
-        if (!useCurrentTime && SetupInputParser.isPastStartTime(startTime, now)) {
-            this.ctx.setupError = this.ctx.translations.pastStartTime;
-            return this.machine.render(now);
-        }
-
         if (!durationSeconds) {
             this.ctx.setupError = this.ctx.translations.invalidDuration;
             return this.machine.render(now);
@@ -550,8 +665,8 @@ export class WorkdaySession
         this.ctx.workday = Workday.start(startTime, Duration.seconds(durationSeconds));
         await this.persistence.save(this.ctx.workday);
         this.ctx.setupError = "";
-        this.ctx.endOfDayShown = false;
-        this.machine.send("start", now);
+        this.ctx.endOfDayShown = this.ctx.hasWorkdayEnded(now);
+        this.machine.send(this.ctx.isBeforeWorkdayStart(now) ? "startWaiting" : "start", now);
 
         return this.tick(now);
     }
@@ -565,11 +680,15 @@ export class WorkdaySession
 
     /**
      * Closes the end-of-day popup. If the workday has already ended, resumes in
-     * overtime; otherwise returns to the running countdown (popup was opened early
-     * via a user click).
+     * overtime; otherwise returns to the waiting or running state the popup was
+     * opened from.
      */
     dismissEndOfDay(now = new Date()): WorkdaySessionRenderState {
-        const event = this.ctx.hasWorkdayEnded(now) ? "dismissEndOfDay" : "continueRunning";
+        const event = this.ctx.hasWorkdayEnded(now)
+            ? "dismissEndOfDay"
+            : this.ctx.isBeforeWorkdayStart(now)
+                ? "continueWaiting"
+                : "continueRunning";
         this.machine.send(event, now);
         return this.machine.render(now);
     }

@@ -36,6 +36,7 @@
     import OvertimeView from "./views/default/OvertimeView.svelte";
     import RunTimerView from "./views/default/RunTimerView.svelte";
     import SetupView from "./views/default/SetupView.svelte";
+    import WaitingForStartView from "./views/default/WaitingForStartView.svelte";
 
     interface AppErrorState {
         title: string;
@@ -54,7 +55,7 @@
     const persistence: WorkdayPersistence = isTauriAvailable
         ? new TauriStoreWorkdayPersistence()
         : new LocalStorageWorkdayPersistence();
-    const timerScreenStatuses: WorkdaySessionStatus[] = ["running", "endOfDayPrompt", "overtime"];
+    const timerScreenStatuses: WorkdaySessionStatus[] = ["waitingForStart", "running", "endOfDayPrompt", "overtime"];
     const timerMirrorCoordinator = isTauriAvailable && !isAuxiliaryWindow
         ? new TimerMirrorCoordinator()
         : null;
@@ -400,6 +401,8 @@
         workedTime={renderState.workedDisplayValue}
         plannedWorkTime={renderState.plannedWorkDisplayValue}
         remainingTime={renderState.remainingDisplayValue}
+        startTime={renderState.waitingStartDisplayValue}
+        isBeforeStart={renderState.endOfDayIsBeforeStart}
         onContinue={dismissEndOfDay}
         onFinish={finishWorkday}
     />
@@ -426,6 +429,20 @@
         alwaysOnTop={config.state.overtime.alwaysOnTop}
         milkyGlass={config.state.overtime.milkyGlass}
         translations={activeTranslations.timer}
+        onClick={requestEndOfDay}
+    />
+{:else if isTimerScreen && config && renderState.status === "waitingForStart"}
+    <WaitingForStartView
+        startTime={renderState.waitingStartDisplayValue}
+        countdown={renderState.waitingCountdownDisplayValue}
+        textColor={renderState.waitingTextColor}
+        mutedTextColor={renderState.waitingMutedTextColor}
+        backgroundColor={renderState.waitingBackgroundColor}
+        theme={stateTheme(config.state.waitingForStart)}
+        overlayPosition={config.state.waitingForStart.position}
+        alwaysOnTop={config.state.waitingForStart.alwaysOnTop}
+        milkyGlass={config.state.waitingForStart.milkyGlass}
+        translations={activeTranslations.waitingForStart}
         onClick={requestEndOfDay}
     />
 {:else if isTimerScreen && config}

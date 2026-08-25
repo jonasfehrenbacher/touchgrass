@@ -35,6 +35,11 @@ const en = {
     timer: {
         finishTitle: "Click to finish workday.",
     },
+    waitingForStart: {
+        startsLabel: "Starts",
+        countdownPrefix: "in",
+        finishTitle: "Click to finish before the workday starts.",
+    },
     endOfDay: {
         eyebrow: "Workday ended",
         workedForLabel: "You worked for",
@@ -45,9 +50,14 @@ const en = {
     earlyFinish: {
         eyebrow: "Workday",
         description: "You still have time left. Do you want to leave early?",
+        beforeStartDescription: "Your workday has not started yet. Do you want to finish before it begins?",
         workingTimeLabel: "Working time",
         remainingTimeLabel: "Remaining time",
+        startsInLabel: "Starts in",
+        startsAtLabel: "Starts at",
+        workDurationLabel: "Work duration",
         continueButton: "Continue workday",
+        keepWaitingButton: "Keep waiting",
         finishButton: "Finish workday",
     },
     errorPopup: {
@@ -58,7 +68,6 @@ const en = {
     },
     workdaySession: {
         invalidStartTime: "Start time must be a valid local time.",
-        pastStartTime: "Start time cannot be in the past.",
         invalidDuration: "Work duration must be HH:MM or HH:MM:SS and greater than zero.",
         hourUnit: "h",
         minuteUnit: "Min",
@@ -103,6 +112,11 @@ const de: AppTranslations = {
     timer: {
         finishTitle: "Klicken, um den Arbeitstag zu beenden.",
     },
+    waitingForStart: {
+        startsLabel: "Beginnt",
+        countdownPrefix: "in",
+        finishTitle: "Klicken, um vor Arbeitsbeginn zu beenden.",
+    },
     endOfDay: {
         eyebrow: "Arbeitstag beendet",
         workedForLabel: "Gearbeitet",
@@ -113,9 +127,14 @@ const de: AppTranslations = {
     earlyFinish: {
         eyebrow: "Arbeitstag",
         description: "Es ist noch Zeit übrig. Möchtest du früher gehen?",
+        beforeStartDescription: "Dein Arbeitstag hat noch nicht begonnen. Möchtest du ihn vor dem Start beenden?",
         workingTimeLabel: "Arbeitszeit",
         remainingTimeLabel: "Restzeit",
+        startsInLabel: "Beginnt in",
+        startsAtLabel: "Beginnt um",
+        workDurationLabel: "Arbeitsdauer",
         continueButton: "Weiterarbeiten",
+        keepWaitingButton: "Weiter warten",
         finishButton: "Arbeitstag beenden",
     },
     errorPopup: {
@@ -126,7 +145,6 @@ const de: AppTranslations = {
     },
     workdaySession: {
         invalidStartTime: "Die Startzeit muss eine gültige lokale Zeit sein.",
-        pastStartTime: "Die Startzeit darf nicht in der Vergangenheit liegen.",
         invalidDuration: "Die Arbeitsdauer muss HH:MM oder HH:MM:SS sein und größer als null sein.",
         hourUnit: "h",
         minuteUnit: "Min",

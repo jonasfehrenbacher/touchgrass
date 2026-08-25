@@ -94,6 +94,15 @@ text_color = "rgba(245, 158, 11, 1)"
 min_remaining_ratio = 0.0
 text_color = "rgba(249, 115, 22, 1)"
 
+[state.waiting_for_start]
+position = "bottom-left"
+always_on_top = true
+show_seconds = true
+milky_glass = true
+text_color = "rgba(244, 244, 245, 1)"
+muted_text_color = "rgba(161, 161, 170, 1)"
+background_color = "rgba(18, 18, 18, 0.94)"
+
 [state.overtime]
 count_up = true
 text_color = "rgba(244, 63, 94, 1)"

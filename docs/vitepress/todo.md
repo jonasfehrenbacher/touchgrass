@@ -12,6 +12,8 @@
 
 ## In work
 
+- [ ] `P1` `UI` | Window orientates always to the configured position on a change, but after a new state is entered set the position once and then the user may move the window.
+- [ ] `P3` `CONFIG` | In dev mode always copy the local touchgrass.toml to the system path.
 - [ ] `P3` `LOG` | On error message popup add a icon that links to the log file. Maybe also config file.
 - [ ] `P1` `UI` | setup option of start at is not working as expected. It must be possible to select a start time in the past (in case the day already started but you did not start the app yet). If start time is in the future, then the app currently shows like it counts to the worktime, but in reality the timer did not start yet. What could be a good solution here? Maybe creating a new svelte component and state named `WaitForStart` or something like that. Which shows the time when it starts and in very small a timer till it starts. Should also be a pill on a defined position.
 - [ ] `P2` `UI` | Add a small tooltip icon next to "Start time" in the setup view which shows on hover a description about what current time and custom time is. Do the same for "Work duration" (maybe saing that it includes the total time: worktime and break time).

@@ -35,6 +35,7 @@ export interface StateThemeConfig {
 export interface StateConfig {
     setup: SetupStateConfig;
     timer: TimerStateConfig;
+    waitingForStart: WaitingForStartStateConfig;
     overtime: OvertimeStateConfig;
     endOfDay: EndOfDayStateConfig;
 }
@@ -82,6 +83,16 @@ export interface GrassBorderConfig {
 export interface TimerTierConfig {
     minRemainingRatio: number | null;
     textColor: string;
+}
+
+export interface WaitingForStartStateConfig extends StateThemeConfig {
+    position: string;
+    alwaysOnTop: boolean;
+    showSeconds: boolean;
+    milkyGlass: boolean;
+    textColor: string;
+    mutedTextColor: string;
+    backgroundColor: string;
 }
 
 export interface OvertimeStateConfig extends StateThemeConfig {
@@ -209,6 +220,16 @@ export class ConfigLoader {
                     { minRemainingRatio: 0.5, textColor: 'rgba(0, 200, 83, 1)' },
                     { minRemainingRatio: 0.0, textColor: 'rgba(255, 152, 0, 1)' },
                 ],
+            },
+            waitingForStart: {
+                ...EMPTY_STATE_THEME,
+                position: 'bottom-left',
+                alwaysOnTop: true,
+                showSeconds: true,
+                milkyGlass: true,
+                textColor: 'rgba(244, 244, 245, 1)',
+                mutedTextColor: 'rgba(161, 161, 170, 1)',
+                backgroundColor: 'rgba(18, 18, 18, 0.94)',
             },
             overtime: { ...EMPTY_STATE_THEME, countUp: true, textColor: 'rgba(244, 67, 54, 1)', backgroundColor: 'rgba(18, 18, 18, 0.94)', position: 'bottom-left', alwaysOnTop: true, milkyGlass: true },
             endOfDay: { ...EMPTY_STATE_THEME, showPopup: true, message: 'Touch grass.', position: 'center', alwaysOnTop: true, milkyGlass: true },

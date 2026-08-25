@@ -6,7 +6,7 @@
 //! Configuration is grouped by concern:
 //!
 //! - `language` selects UI text.
-//! - `state.*` mirrors the app's states (setup, timer, overtime, end of day).
+//! - `state.*` mirrors the app's states (setup, timer, waiting for start, overtime, end of day).
 //! - `system.*` mirrors native integration (autostart, end-of-day effects).
 
 use serde::{Deserialize, Serialize};
@@ -73,6 +73,13 @@ impl Defaults {
     const WORKING_TEXT_COLOR: &'static str = "rgba(0, 200, 83, 1)";
     const ENDING_MIN_REMAINING_RATIO: Option<f64> = Some(0.0);
     const ENDING_TEXT_COLOR: &'static str = "rgba(255, 152, 0, 1)";
+    const WAITING_FOR_START_POSITION: &'static str = "bottom-left";
+    const WAITING_FOR_START_ALWAYS_ON_TOP: bool = true;
+    const WAITING_FOR_START_SHOW_SECONDS: bool = true;
+    const WAITING_FOR_START_MILKY_GLASS: bool = true;
+    const WAITING_FOR_START_TEXT_COLOR: &'static str = "rgba(244, 244, 245, 1)";
+    const WAITING_FOR_START_MUTED_TEXT_COLOR: &'static str = "rgba(161, 161, 170, 1)";
+    const WAITING_FOR_START_BACKGROUND_COLOR: &'static str = "rgba(18, 18, 18, 0.94)";
     const OVERTIME_COUNT_UP: bool = true;
     const OVERTIME_TEXT_COLOR: &'static str = "rgba(244, 67, 54, 1)";
     const OVERTIME_BACKGROUND_COLOR: &'static str = "rgba(18, 18, 18, 0.94)";
@@ -248,12 +255,33 @@ pub struct TimerThemeConfig {
 
 #[derive(Debug, Default, Deserialize, Serialize)]
 #[serde(default, rename_all(serialize = "camelCase"))]
+/// Optional per-state palette selection and overrides for waiting-for-start.
+/// The state owns explicit text, muted text, and background colors.
+pub struct WaitingForStartThemeConfig {
+    /// Theme name used by this state. Omit to use the global theme.
+    pub theme: Option<String>,
+    /// Overrides the selected theme's primary action and accent color.
+    pub primary_color: Option<String>,
+    /// Overrides the selected theme's primary-on-primary text color.
+    pub primary_text_color: Option<String>,
+    /// Overrides the selected theme's default border color.
+    pub border_color: Option<String>,
+    /// Overrides the selected theme's input background color.
+    pub input_background_color: Option<String>,
+    /// Overrides the selected theme's error or alert accent color.
+    pub danger_color: Option<String>,
+}
+
+#[derive(Debug, Default, Deserialize, Serialize)]
+#[serde(default, rename_all(serialize = "camelCase"))]
 /// Configuration grouped by the app's states.
 pub struct StateConfig {
     /// Setup screen defaults.
     pub setup: SetupStateConfig,
     /// Running timer display and color tiers.
     pub timer: TimerStateConfig,
+    /// Waiting-for-start display before a future start time.
+    pub waiting_for_start: WaitingForStartStateConfig,
     /// Overtime behavior and color.
     pub overtime: OvertimeStateConfig,
     /// End-of-day popup content.
@@ -393,6 +421,44 @@ impl Default for TimerTierConfig {
         Self {
             min_remaining_ratio: None,
             text_color: Defaults::WORKING_TEXT_COLOR.to_string(),
+        }
+    }
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(default, rename_all(serialize = "camelCase"))]
+/// Waiting-for-start presentation before the selected workday start time.
+pub struct WaitingForStartStateConfig {
+    #[serde(flatten)]
+    /// Optional waiting-for-start palette selection and overrides.
+    pub style: WaitingForStartThemeConfig,
+    /// Where the waiting-for-start window is placed on screen.
+    pub position: String,
+    /// Whether the waiting-for-start window should stay above normal windows.
+    pub always_on_top: bool,
+    /// Whether the countdown until start should include seconds.
+    pub show_seconds: bool,
+    /// Whether the waiting-for-start window should request native OS blur/acrylic/vibrancy.
+    pub milky_glass: bool,
+    /// Primary text color as a CSS `rgba(...)`, `#RRGGBB`, or `#RRGGBBAA` color.
+    pub text_color: String,
+    /// Secondary text color as a CSS `rgba(...)`, `#RRGGBB`, or `#RRGGBBAA` color.
+    pub muted_text_color: String,
+    /// Background color as a CSS `rgba(...)`, `#RRGGBB`, or `#RRGGBBAA` color.
+    pub background_color: String,
+}
+
+impl Default for WaitingForStartStateConfig {
+    fn default() -> Self {
+        Self {
+            style: WaitingForStartThemeConfig::default(),
+            position: Defaults::WAITING_FOR_START_POSITION.to_string(),
+            always_on_top: Defaults::WAITING_FOR_START_ALWAYS_ON_TOP,
+            show_seconds: Defaults::WAITING_FOR_START_SHOW_SECONDS,
+            milky_glass: Defaults::WAITING_FOR_START_MILKY_GLASS,
+            text_color: Defaults::WAITING_FOR_START_TEXT_COLOR.to_string(),
+            muted_text_color: Defaults::WAITING_FOR_START_MUTED_TEXT_COLOR.to_string(),
+            background_color: Defaults::WAITING_FOR_START_BACKGROUND_COLOR.to_string(),
         }
     }
 }
@@ -642,6 +708,7 @@ impl ConfigLoader {
         Self::validate_themes(&config)?;
         Self::validate_setup(&config.state.setup)?;
         Self::validate_timer(&config.state.timer)?;
+        Self::validate_waiting_for_start(&config.state.waiting_for_start)?;
         Self::validate_overtime(&config.state.overtime)?;
         Self::validate_system_end_of_day(&config.system.end_of_day)?;
 
@@ -684,6 +751,11 @@ impl ConfigLoader {
 
         Self::validate_state_theme("state.setup", &config.state.setup.style, config)?;
         Self::validate_timer_theme("state.timer", &config.state.timer.style, config)?;
+        Self::validate_waiting_for_start_theme(
+            "state.waiting_for_start",
+            &config.state.waiting_for_start.style,
+            config,
+        )?;
         Self::validate_timer_theme("state.overtime", &config.state.overtime.style, config)?;
         Self::validate_state_theme("state.end_of_day", &config.state.end_of_day.style, config)
     }
@@ -767,6 +839,34 @@ impl ConfigLoader {
             &format!("{path}.muted_text_color"),
             &style.muted_text_color,
         )?;
+        Self::validate_optional_css_color(&format!("{path}.primary_color"), &style.primary_color)?;
+        Self::validate_optional_css_color(
+            &format!("{path}.primary_text_color"),
+            &style.primary_text_color,
+        )?;
+        Self::validate_optional_css_color(&format!("{path}.border_color"), &style.border_color)?;
+        Self::validate_optional_css_color(
+            &format!("{path}.input_background_color"),
+            &style.input_background_color,
+        )?;
+        Self::validate_optional_css_color(&format!("{path}.danger_color"), &style.danger_color)
+    }
+
+    fn validate_waiting_for_start_theme(
+        path: &str,
+        style: &WaitingForStartThemeConfig,
+        config: &AppConfig,
+    ) -> Result<(), String> {
+        if let Some(theme) = &style.theme {
+            if theme.trim().is_empty() {
+                return Err(format!("{path}.theme must not be empty."));
+            }
+
+            if !config.themes.contains_key(theme) {
+                return Err(format!("{path}.theme references unknown theme '{theme}'."));
+            }
+        }
+
         Self::validate_optional_css_color(&format!("{path}.primary_color"), &style.primary_color)?;
         Self::validate_optional_css_color(
             &format!("{path}.primary_text_color"),
@@ -882,6 +982,18 @@ impl ConfigLoader {
         }
 
         Ok(())
+    }
+
+    fn validate_waiting_for_start(config: &WaitingForStartStateConfig) -> Result<(), String> {
+        Self::validate_css_color("state.waiting_for_start.text_color", &config.text_color)?;
+        Self::validate_css_color(
+            "state.waiting_for_start.muted_text_color",
+            &config.muted_text_color,
+        )?;
+        Self::validate_css_color(
+            "state.waiting_for_start.background_color",
+            &config.background_color,
+        )
     }
 
     fn validate_overtime(config: &OvertimeStateConfig) -> Result<(), String> {

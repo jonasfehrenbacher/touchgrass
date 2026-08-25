@@ -6,6 +6,7 @@
     import GrassIcon from "../../components/GrassIcon.svelte";
     import { DEFAULT_THEME, type ThemeConfig } from "../../config";
     import { translations as appTranslations, type AppTranslations } from "../../i18n/translations";
+    import EarlyFinishMetric from "./EarlyFinishMetric.svelte";
 
     export let message = "";
     export let theme: ThemeConfig = DEFAULT_THEME;
@@ -16,8 +17,14 @@
     export let workedTime = "";
     export let plannedWorkTime = "";
     export let remainingTime = "";
+    export let startTime = "";
+    export let isBeforeStart = false;
     export let onContinue: (() => void) | undefined = undefined;
     export let onFinish: (() => void) | undefined = undefined;
+
+    $: description = isBeforeStart ? translations.beforeStartDescription : translations.description;
+    $: continueButton = isBeforeStart ? translations.keepWaitingButton : translations.continueButton;
+    $: workingTimeValue = `${workedTime} / ${plannedWorkTime}`;
 </script>
 
 <div class="early-finish" role="dialog" aria-modal="true" aria-labelledby="early-finish-title" data-tauri-drag-region="deep">
@@ -34,20 +41,20 @@
         <span class="early-finish__icon"><GrassIcon size={20} color={theme.primaryColor} /></span>
         <p class="early-finish__eyebrow">{translations.eyebrow}</p>
         <h2 id="early-finish-title" class="early-finish__title">{message}</h2>
-        <p class="early-finish__description">{translations.description}</p>
+        <p class="early-finish__description">{description}</p>
         <div class="early-finish__metrics">
-            <div class="early-finish__metric">
-                <span class="early-finish__metric-label">{translations.workingTimeLabel}</span>
-                <strong class="early-finish__metric-value">{workedTime} / {plannedWorkTime}</strong>
-            </div>
-            <div class="early-finish__metric early-finish__metric--remaining">
-                <span class="early-finish__metric-label">{translations.remainingTimeLabel}</span>
-                <strong class="early-finish__metric-value">{remainingTime}</strong>
-            </div>
+            {#if isBeforeStart}
+                <EarlyFinishMetric label={translations.startsInLabel} value={remainingTime} emphasized />
+                <EarlyFinishMetric label={translations.startsAtLabel} value={startTime} />
+                <EarlyFinishMetric label={translations.workDurationLabel} value={plannedWorkTime} />
+            {:else}
+                <EarlyFinishMetric label={translations.workingTimeLabel} value={workingTimeValue} />
+                <EarlyFinishMetric label={translations.remainingTimeLabel} value={remainingTime} emphasized />
+            {/if}
         </div>
         <div class="early-finish__actions">
             <button class="early-finish__button early-finish__button--secondary" type="button" onclick={onContinue}>
-                {translations.continueButton}
+                {continueButton}
             </button>
             <button class="early-finish__button" type="button" onclick={onFinish}>
                 {translations.finishButton}
@@ -106,33 +113,6 @@
         display: grid;
         gap: 10px;
         margin-top: 18px;
-    }
-
-    .early-finish__metric {
-        border: 1px solid color-mix(in srgb, var(--early-finish-border-color) 70%, transparent);
-        border-radius: 8px;
-        padding: 11px 12px;
-    }
-
-    .early-finish__metric--remaining {
-        border-color: color-mix(in srgb, var(--early-finish-border-color) 80%, transparent);
-    }
-
-    .early-finish__metric-label {
-        display: block;
-        color: var(--early-finish-muted-text-color);
-        font-size: 0.75rem;
-        font-weight: 700;
-        text-transform: uppercase;
-    }
-
-    .early-finish__metric-value {
-        display: block;
-        margin-top: 4px;
-        color: var(--early-finish-text-color);
-        font-size: 1rem;
-        line-height: 1.25;
-        overflow-wrap: anywhere;
     }
 
     .early-finish__actions {

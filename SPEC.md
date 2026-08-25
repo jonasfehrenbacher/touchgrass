@@ -438,12 +438,12 @@ The MVP should:
 
 Android is not required for the MVP, but the architecture must not prevent future Android support.
 ## 19. Post-MVP Acceptance Criteria
-- [ ] Custom setup start times in the past are accepted.
-- [ ] Custom setup start times in the future enter `waitingForStart`.
-- [ ] The waiting-for-start pill uses `state.waiting_for_start` presentation configuration.
-- [ ] The waiting-for-start pill shows the absolute start time and a smaller countdown until start.
-- [ ] The normal work countdown starts only once `current_time >= start_time`.
-- [ ] Restore derives `waitingForStart`, `running`, or `overtime` from absolute timestamps.
+- [x] Custom setup start times in the past are accepted.
+- [x] Custom setup start times in the future enter `waitingForStart`.
+- [x] The waiting-for-start pill uses `state.waiting_for_start` presentation configuration.
+- [x] The waiting-for-start pill shows the absolute start time and a smaller countdown until start.
+- [x] The normal work countdown starts only once `current_time >= start_time`.
+- [x] Restore derives `waitingForStart`, `running`, or `overtime` from absolute timestamps.
 
 ## 20. Design Rules
 1. Keep the codebase small.

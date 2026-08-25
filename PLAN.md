@@ -190,7 +190,7 @@ The MVP is ready and released as `v1.0.0`.
 - Linux release artifacts use `1.0.0` in their filenames.
 - Windows installer output is expected as `touchgrass_1.0.0_x64-setup.exe`.
 
-## 9. Waiting for Start — Next
+## 9. Waiting for Start — Done
 
 Add an explicit waiting-for-start session state for custom setup start times in the future, and allow custom start times in the past.
 
@@ -237,6 +237,11 @@ Do not add these keys to the default `touchgrass.toml` before the loader accepts
 - Restore derives waiting/running/overtime from absolute timestamps.
 - The waiting-for-start pill uses `state.waiting_for_start` config and translations.
 - Build/type checking passes.
+
+**Status:**
+- Done. `WorkdaySession` now routes setup and restore into `waitingForStart`, `running`, or `overtime` from absolute timestamps.
+- Done. Past custom start times are accepted; future custom start times render `WaitingForStartView.svelte` until the selected start time is reached.
+- Done. `state.waiting_for_start` is typed, validated, available in `touchgrass.toml`, and consumed by the waiting pill.
 
 ## Later
 
