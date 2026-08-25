@@ -20,6 +20,12 @@ body {
     background: transparent;
 }
 
+html.touchgrass-debug-window-background,
+html.touchgrass-debug-window-background body,
+html.touchgrass-debug-window-background #app {
+    background: rgba(255, 0, 0, 0.55);
+}
+
 button,
 input {
     font: inherit;

@@ -120,7 +120,14 @@ export class GrassBorderCoordinator {
             const existingRecord = this.windows.get(monitorKey);
 
             if (existingRecord) {
-                await this.applyWindowState(existingRecord.window, target.monitor, payload);
+                const applied = await this.applyWindowState(
+                    existingRecord.window,
+                    target.monitor,
+                    payload,
+                );
+                if (!applied) {
+                    this.windows.delete(monitorKey);
+                }
                 continue;
             }
 
@@ -129,11 +136,21 @@ export class GrassBorderCoordinator {
             this.windows.set(monitorKey, { label, monitorKey, window });
 
             if (existing) {
-                await this.applyWindowState(existing, target.monitor, payload);
+                const applied = await this.applyWindowState(existing, target.monitor, payload);
+                if (!applied) {
+                    this.windows.delete(monitorKey);
+                }
             } else {
                 void window.once("tauri://created", () => {
-                    void this.applyWindowState(window, target.monitor, payload);
-                    void this.emitStateTo(label, payload);
+                    void this.applyWindowState(window, target.monitor, payload)
+                        .then((applied) => {
+                            if (!applied) {
+                                this.windows.delete(monitorKey);
+                                return;
+                            }
+
+                            void this.emitStateTo(label, payload);
+                        });
                 });
                 void window.once("tauri://error", (event) => {
                     void Logger.warn("window", "Failed to create grass border window.", {
@@ -162,8 +179,8 @@ export class GrassBorderCoordinator {
             title: "touchgrass grass border",
             x: bounds.x,
             y: bounds.y,
-            width: bounds.width,
-            height: bounds.height,
+            width: 1,
+            height: 1,
             minWidth: 1,
             minHeight: 1,
             resizable: false,
@@ -181,8 +198,16 @@ export class GrassBorderCoordinator {
         window: WebviewWindow,
         monitor: Monitor,
         payload: GrassBorderState,
-    ): Promise<void> {
+    ): Promise<boolean> {
         const bounds = this.logicalWorkArea(monitor);
+
+        try {
+            await window.setIgnoreCursorEvents(true);
+        } catch (error) {
+            void Logger.warn("window", "Failed to make grass border window click-through.", error);
+            await this.closeWindowAfterClickThroughFailure(window);
+            return false;
+        }
 
         try {
             await window.setMinSize(new LogicalSize(1, 1));
@@ -190,10 +215,11 @@ export class GrassBorderCoordinator {
             await window.setPosition(new LogicalPosition(bounds.x, bounds.y));
             await window.setAlwaysOnTop(payload.alwaysOnTop);
             await window.setSkipTaskbar(true);
-            await window.setIgnoreCursorEvents(true);
         } catch (error) {
             void Logger.warn("window", "Failed to apply grass border window state.", error);
         }
+
+        return true;
     }
 
     private async emitState(payload: GrassBorderState): Promise<void> {
@@ -223,6 +249,14 @@ export class GrassBorderCoordinator {
                 label: record.label,
                 error,
             });
+        }
+    }
+
+    private async closeWindowAfterClickThroughFailure(window: WebviewWindow): Promise<void> {
+        try {
+            await window.close();
+        } catch (error) {
+            void Logger.warn("window", "Failed to close blocking grass border window.", error);
         }
     }
 
