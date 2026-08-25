@@ -12,8 +12,9 @@
  * (`alwaysOnTop`) are both per-presentation, so each state decides independently.
  * `milkyGlass` requests platform-native blur/acrylic/vibrancy where supported.
  *
- * Re-fits on content size changes. No-op outside Tauri so plain-browser dev
- * keeps working.
+ * Re-fits on content size changes, but only applies configured placement when a
+ * presentation is entered. No-op outside Tauri so plain-browser dev keeps
+ * working.
  */
 import { invoke } from '@tauri-apps/api/core';
 import {
@@ -38,6 +39,7 @@ export class WindowPresenter {
     private current: WindowPresentation;
     private applyingSizeAndPlace = false;
     private sizeAndPlaceQueued = false;
+    private queuedPlacement = false;
     private readonly appWindow = getCurrentWindow();
     private readonly observer: ResizeObserver;
 
@@ -46,7 +48,7 @@ export class WindowPresenter {
         presentation: WindowPresentation,
     ) {
         this.current = presentation;
-        this.observer = new ResizeObserver(() => this.requestSizeAndPlace());
+        this.observer = new ResizeObserver(() => this.requestSizeAndPlace(false));
         this.observer.observe(node);
 
         void (async () => {
@@ -61,7 +63,7 @@ export class WindowPresenter {
             }
 
             await this.applyChrome();
-            await this.applySizeAndPlace();
+            this.requestSizeAndPlace(true);
         })();
     }
 
@@ -87,7 +89,7 @@ export class WindowPresenter {
 
         this.current = next;
         void this.applyChrome();
-        this.requestSizeAndPlace();
+        this.requestSizeAndPlace(true);
     }
 
     destroy(): void {
@@ -137,31 +139,35 @@ export class WindowPresenter {
         return [Effect.Blur];
     }
 
-    private requestSizeAndPlace(): void {
+    private requestSizeAndPlace(placeWindow: boolean): void {
         if (this.applyingSizeAndPlace) {
             this.sizeAndPlaceQueued = true;
+            this.queuedPlacement = this.queuedPlacement || placeWindow;
             return;
         }
 
-        void this.applySizeAndPlace();
+        void this.applySizeAndPlace(placeWindow);
     }
 
-    private async applySizeAndPlace(): Promise<void> {
+    private async applySizeAndPlace(placeWindow: boolean): Promise<void> {
         if (this.destroyed || this.applyingSizeAndPlace) return;
 
         this.applyingSizeAndPlace = true;
+        let shouldPlaceWindow = placeWindow;
 
         try {
             do {
                 this.sizeAndPlaceQueued = false;
-                await this.applyLatestSizeAndPlace();
+                this.queuedPlacement = false;
+                await this.applyLatestSizeAndPlace(shouldPlaceWindow);
+                shouldPlaceWindow = this.queuedPlacement;
             } while (this.sizeAndPlaceQueued && !this.destroyed);
         } finally {
             this.applyingSizeAndPlace = false;
         }
     }
 
-    private async applyLatestSizeAndPlace(): Promise<void> {
+    private async applyLatestSizeAndPlace(placeWindow: boolean): Promise<void> {
         if (this.destroyed) return;
 
         const rect = this.node.getBoundingClientRect();
@@ -182,7 +188,7 @@ export class WindowPresenter {
         try {
             if (this.destroyed) return;
             await this.appWindow.setSize(new LogicalSize(width, height));
-            if (this.destroyed) return;
+            if (!placeWindow || this.destroyed) return;
             await this.placeAt(width, height, this.current.position);
             await this.placeAfterResizeSettles(width, height, this.current.position);
         } catch (error) {
