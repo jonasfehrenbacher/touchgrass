@@ -214,6 +214,20 @@
         }
     }
 
+    async function openLogFile(): Promise<void> {
+        try {
+            await Logger.info("log.open", "Opening log file.");
+            await Logger.openLogFile();
+        } catch (error) {
+            showAppError(
+                activeTranslations.app.logOpenErrorTitle,
+                activeTranslations.app.logOpenErrorMessage,
+                error,
+                "log.open",
+            );
+        }
+    }
+
     async function startWorkday(input: WorkdayStartInput): Promise<void> {
         if (!session) {
             renderState = WorkdaySession.initialRenderState(
@@ -389,6 +403,8 @@
         alwaysOnTop={config?.state.endOfDay.alwaysOnTop ?? true}
         translations={activeTranslations.errorPopup}
         onClose={closeApp}
+        onOpenConfig={openConfigFile}
+        onOpenLog={openLogFile}
     />
 {:else if renderState.endOfDayVisible && renderState.endOfDayIsEarly && config}
     <EarlyFinishView

@@ -38,6 +38,13 @@ fn open_config_file() -> Result<(), String> {
     open_file_with_system_handler(&path)
 }
 
+/// Opens the persistent application log with the operating system's default handler.
+#[tauri::command]
+fn open_log_file(app: AppHandle) -> Result<(), String> {
+    let logger = Logger::from_app(&app)?;
+    open_file_with_system_handler(logger.log_file())
+}
+
 /// Writes a frontend log entry to the persistent app log.
 #[tauri::command]
 fn log_message(
@@ -298,6 +305,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             get_config,
             open_config_file,
+            open_log_file,
             log_message,
             relax_current_window_min_size
         ])

@@ -41,8 +41,8 @@
             : triggerRect.bottom + triggerGap;
         const clampedTop = clamp(preferredTop, edgeGap, viewportHeight - contentHeight - edgeGap);
 
-        tooltipLeft = `${Math.round(clampedLeft - triggerRect.left)}px`;
-        tooltipTop = `${Math.round(clampedTop - triggerRect.top)}px`;
+        tooltipLeft = `${Math.round(clampedLeft)}px`;
+        tooltipTop = `${Math.round(clampedTop)}px`;
     }
 </script>
 
@@ -96,7 +96,8 @@
     }
 
     .tooltip__content {
-        position: absolute;
+        position: fixed;
+        display: none;
         z-index: 1;
         top: var(--tooltip-top);
         left: var(--tooltip-left);
@@ -121,6 +122,7 @@
     .tooltip:hover .tooltip__content,
     .tooltip:focus .tooltip__content,
     .tooltip:focus-within .tooltip__content {
+        display: block;
         opacity: 1;
         visibility: visible;
     }

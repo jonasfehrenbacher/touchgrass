@@ -2,8 +2,9 @@
  * Svelte action that presents the frameless window for the view it's applied to.
  *
  * The element it's attached to is the "content" the window is sized to (a panel
- * card, or the timer pill), so the transparent window always hugs what's visible
- * — no dead-zone margin. It also sets the window chrome for the presentation:
+ * card, or the timer pill), so the transparent window hugs what's visible with
+ * no deliberate dead-zone margin. It also sets the window chrome for the
+ * presentation:
  *
  * - `panel`   — setup / end-of-day: shown in the taskbar.
  * - `overlay` — timer / overtime: no taskbar.

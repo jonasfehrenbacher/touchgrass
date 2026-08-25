@@ -22,6 +22,14 @@ export class Logger {
         return this.write("error", category, message, details);
     }
 
+    static openLogFile(): Promise<void> {
+        if (!this.isTauriAvailable()) {
+            return Promise.reject(new Error("Tauri backend is unavailable."));
+        }
+
+        return invoke<void>("open_log_file");
+    }
+
     static details(details: unknown): string {
         if (details instanceof Error) {
             return details.stack ?? details.message;

@@ -1,6 +1,7 @@
 <script lang="ts">
     import { WindowPresenter } from "../../desktop/WindowPresenter";
     import { translations as appTranslations, type AppTranslations } from "../../i18n/translations";
+    import IconActionButton from "./IconActionButton.svelte";
 
     export let title = "";
     export let message = "";
@@ -9,6 +10,8 @@
     export let alwaysOnTop = true;
     export let translations: AppTranslations["errorPopup"] = appTranslations.en.errorPopup;
     export let onClose: (() => void) | undefined = undefined;
+    export let onOpenConfig: (() => void | Promise<void>) | undefined = undefined;
+    export let onOpenLog: (() => void | Promise<void>) | undefined = undefined;
 </script>
 
 <div class="error-popup" role="dialog" aria-modal="true" aria-labelledby="error-popup-title" data-tauri-drag-region="deep">
@@ -25,6 +28,10 @@
         {/if}
 
         <div class="error-popup__actions">
+            <div class="error-popup__utility-actions">
+                <IconActionButton icon="log" label={translations.openLogFileLabel} onClick={onOpenLog} />
+                <IconActionButton icon="config" label={translations.openConfigFileLabel} onClick={onOpenConfig} />
+            </div>
             <button class="error-popup__button" type="button" onclick={onClose}>{translations.closeButton}</button>
         </div>
     </section>
@@ -92,11 +99,28 @@
 
     .error-popup__actions {
         display: flex;
-        justify-content: flex-end;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+        --icon-action-button-focus-color: #fca5a5;
+        --icon-action-button-hover-border-color: #fca5a5;
+        --icon-action-button-hover-color: #fafafa;
+        --icon-action-button-hover-background-color: #3f3f46;
+        --icon-action-button-border-color: #52525b;
+        --icon-action-button-background-color: #18181b;
+        --icon-action-button-color: #e4e4e7;
         margin-top: 20px;
     }
 
+    .error-popup__utility-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
     .error-popup__button {
+        flex: 0 0 auto;
         border: 1px solid #fca5a5;
         border-radius: 6px;
         background: #fca5a5;
