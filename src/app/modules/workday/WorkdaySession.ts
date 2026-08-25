@@ -125,6 +125,7 @@ class DurationSummaryFormatter {
         const wholeSeconds = Math.max(0, Math.floor(duration.asSeconds()));
         const hours = Math.floor(wholeSeconds / 3600);
         const minutes = Math.floor((wholeSeconds % 3600) / 60);
+        const seconds = wholeSeconds % 60;
         const parts: string[] = [];
 
         if (hours > 0) {
