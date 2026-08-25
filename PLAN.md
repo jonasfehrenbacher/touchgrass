@@ -190,6 +190,54 @@ The MVP is ready and released as `v1.0.0`.
 - Linux release artifacts use `1.0.0` in their filenames.
 - Windows installer output is expected as `touchgrass_1.0.0_x64-setup.exe`.
 
+## 9. Waiting for Start — Next
+
+Add an explicit waiting-for-start session state for custom setup start times in the future, and allow custom start times in the past.
+
+Current gap:
+
+- Setup currently treats custom start times as future-only.
+- A future start time enters the normal running timer, so the displayed countdown includes waiting time before work actually starts.
+- A past start time is rejected, even though users may start the app after their workday has already begun.
+
+Implement:
+
+```text
+setup -> waitingForStart -> running -> endOfDayPrompt -> overtime
+```
+
+- Add `waitingForStart` to `WorkdaySessionStatus` and the state transition table.
+- Allow past custom start times in setup validation.
+- Route start/restore by timestamp:
+  - before `start_time` -> `waitingForStart`
+  - from `start_time` until `end_time` -> `running`
+  - after `end_time` -> `overtime` / existing expired-workday recovery behavior
+- Add waiting-time render state for the absolute start time and countdown until start.
+- Add `WaitingForStartView.svelte` as a compact pill view.
+- Keep waiting-for-start wording in translations.
+- Add typed configuration and validation for:
+
+```toml
+[state.waiting_for_start]
+position = "bottom-left"
+always_on_top = true
+show_seconds = true
+milky_glass = true
+text_color = "rgba(244, 244, 245, 1)"
+muted_text_color = "rgba(161, 161, 170, 1)"
+background_color = "rgba(18, 18, 18, 0.94)"
+```
+
+Do not add these keys to the default `touchgrass.toml` before the loader accepts and validates them.
+
+**Done when:**
+- Past custom start times start an already-in-progress workday.
+- Future custom start times show the waiting-for-start pill, not the normal work countdown.
+- Waiting-for-start transitions to the running timer at the selected start time.
+- Restore derives waiting/running/overtime from absolute timestamps.
+- The waiting-for-start pill uses `state.waiting_for_start` config and translations.
+- Build/type checking passes.
+
 ## Later
 
 - Android support.

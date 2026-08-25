@@ -95,6 +95,15 @@ show_seconds = true
 milky_glass = true
 background_color = "rgba(18, 18, 18, 0.94)"
 
+[state.waiting_for_start]
+position = "bottom-left"
+always_on_top = true
+show_seconds = true
+milky_glass = true
+text_color = "rgba(244, 244, 245, 1)"
+muted_text_color = "rgba(161, 161, 170, 1)"
+background_color = "rgba(18, 18, 18, 0.94)"
+
 [[state.timer.tiers]]
 min_remaining_ratio = 0.5
 text_color = "rgba(34, 197, 94, 1)"
@@ -142,6 +151,7 @@ Rules:
 - Theme names must not be empty and selected themes must exist.
 - Colors must be valid `rgba(red, green, blue, alpha)`, `#RRGGBB`, or `#RRGGBBAA` values.
 - End-of-day sound volume must be between `0.0` and `1.0`.
+- Waiting-for-start, timer, overtime, and end-of-day presentation must come from their own `state.*` configuration sections.
 - Colors, thresholds, durations, messages, and behavior toggles must not be duplicated as hard-coded application constants.
 ## 6. Startup Flow
 On launch, touchgrass shows:
@@ -163,7 +173,14 @@ Pressing **Start**:
 2. Calculate absolute end time.
 3. Persist the active workday.
 4. Hide/close setup.
-5. Show the timer.
+5. Show the appropriate active workday state.
+
+Custom start times may be in the past, present, or future:
+
+- Past start time: valid. The workday is treated as already started, and elapsed/remaining time is calculated from the selected start time.
+- Present start time: valid. The workday enters the running timer immediately.
+- Future start time: valid. The workday enters `waitingForStart` until the selected start time is reached.
+- If the selected start time plus duration has already passed, the workday enters the same end-of-day/overtime path used for expired restored workdays.
 
 Pressing **Close** exits without starting a workday.
 ## 7. Workday Module
@@ -182,7 +199,7 @@ app/modules/workday/
 ```
 `Workday.ts` owns the workday data shape, start, end-time calculation, active state, and finish behavior.
 
-`WorkdayTimer.ts` owns remaining time, overtime, and semantic timer state. It must contain no UI code, hard-coded colors, or platform-specific presentation.
+`WorkdayTimer.ts` owns remaining time, overtime, waiting-until-start time, and semantic timer state. It must contain no UI code, hard-coded colors, or platform-specific presentation.
 
 `WorkdaySession.ts` owns workday-state transitions and creates view-ready render state for the app layer.
 
@@ -212,7 +229,26 @@ remaining = end_time - current_time
 A decrementing second counter must not be the source of truth.
 
 This keeps the timer correct after sleep, stalls, suspension, or restart.
-## 9. Timer States
+Before the start time, the workday is active but the work timer has not started:
+```text
+waiting = start_time - current_time
+```
+The normal work countdown must not include waiting time before `start_time`.
+## 9. Workday Session States
+The session flow is:
+```text
+setup -> waitingForStart -> running -> endOfDayPrompt -> overtime
+```
+`waitingForStart` is used only when the selected start time is in the future. It persists the same active workday data as a running workday, so restart recovery can derive the correct state from timestamps.
+
+On restore:
+
+- `current_time < start_time` restores to `waitingForStart`.
+- `start_time <= current_time < end_time` restores to `running`.
+- `current_time >= end_time` restores to `overtime`, with the end-of-day popup treated as already shown.
+
+The waiting-for-start view shows a compact pill in the configured position. It must show the absolute start time as the primary value and the time until start as smaller secondary text. User-facing wording belongs in translations, not `touchgrass.toml`; `state.waiting_for_start` owns visual presentation and window behavior.
+## 10. Timer States
 Semantic states:
 ```text
 working
@@ -230,7 +266,7 @@ Overtime may count upward:
 +00:17:43
 ```
 Timer logic must not assume any particular colors. Green, orange, and red are only default configured values.
-## 10. Presentation
+## 11. Presentation
 ### Desktop
 Windows and Linux show a small overlay:
 ```text
@@ -252,7 +288,7 @@ Default position: `bottom-left`.
 Android must not be forced to imitate desktop window behavior.
 
 A future mobile implementation may use notifications, widgets, a dedicated screen, or other platform-appropriate mechanisms while reusing the same workday/timer logic.
-## 11. End-of-day Behavior
+## 12. End-of-day Behavior
 At zero:
 
 1. Enter `overtime`.
@@ -262,13 +298,14 @@ At zero:
 5. Show an end-of-day view if enabled.
 
 The overtime timer may continue after dismissing the popup.
-## 12. Views and Themes
+## 13. Views and Themes
 Views consume application state but must not own workday logic.
 ```text
 app/views/
 └── default/
     ├── EarlyFinishView.svelte
     ├── SetupView.svelte
+    ├── WaitingForStartView.svelte
     ├── TimerView.svelte
     ├── OvertimeView.svelte
     ├── ErrorPopup.svelte
@@ -284,7 +321,7 @@ app/views/
 A different view/theme must consume the same workday state and configuration without changing timer logic.
 
 A plugin theme system may be added later but is not part of the MVP.
-## 13. Platform-specific Code
+## 14. Platform-specific Code
 Generic platform functionality may eventually live in:
 ```text
 core/platform/
@@ -297,7 +334,7 @@ Examples: desktop workday overlay, window placement, or mobile-specific presenta
 
 Do not create unused platform abstractions before they are needed.
 
-## 14. Release Versioning
+## 15. Release Versioning
 The current stable application release is `1.0.0`.
 
 Version metadata must stay aligned across:
@@ -310,7 +347,7 @@ Version metadata must stay aligned across:
 
 Tauri bundle artifact names use the version from `src-tauri/tauri.conf.json`.
 
-## 15. Project Structure
+## 16. Project Structure
 ```text
 touchgrass/
 ├── touchgrass.toml
@@ -346,6 +383,7 @@ touchgrass/
 │       │       ├── OvertimeView.svelte
 │       │       ├── RunTimerView.svelte
 │       │       ├── SetupView.svelte
+│       │       ├── WaitingForStartView.svelte
 │       │       └── TimerView.svelte
 │       └── styles.css
 ├── src-tauri/
@@ -369,7 +407,7 @@ touchgrass/
 `main.ts` is only the Svelte/Vite bootstrap entry point.
 
 Directories represented by `...` should only be created when they contain real code.
-## 16. Privacy and Performance
+## 17. Privacy and Performance
 The MVP should:
 
 - operate locally,
@@ -378,7 +416,7 @@ The MVP should:
 - collect no keyboard/mouse/application usage,
 - use negligible CPU while idle,
 - update the timer no more frequently than necessary.
-## 17. MVP Acceptance Criteria
+## 18. MVP Acceptance Criteria
 - [x] Runs on Windows.
 - [x] Runs on Linux.
 - [x] Can launch automatically at desktop login.
@@ -399,7 +437,15 @@ The MVP should:
 - [x] Workday logic is not tied to desktop presentation.
 
 Android is not required for the MVP, but the architecture must not prevent future Android support.
-## 18. Design Rules
+## 19. Post-MVP Acceptance Criteria
+- [ ] Custom setup start times in the past are accepted.
+- [ ] Custom setup start times in the future enter `waitingForStart`.
+- [ ] The waiting-for-start pill uses `state.waiting_for_start` presentation configuration.
+- [ ] The waiting-for-start pill shows the absolute start time and a smaller countdown until start.
+- [ ] The normal work countdown starts only once `current_time >= start_time`.
+- [ ] Restore derives `waitingForStart`, `running`, or `overtime` from absolute timestamps.
+
+## 20. Design Rules
 1. Keep the codebase small.
 2. Do not create abstractions before they are needed.
 3. `core/` stays application-independent.
