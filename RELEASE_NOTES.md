@@ -1,3 +1,14 @@
+# touchgrass 1.3.1
+
+## Fixes
+
+- The grass border now follows the full edges of the selected monitor, including edges where a desktop panel or dock reserves space.
+- Fixed a race that could cause duplicate grass-window creation errors when starting or resuming an overtime session.
+
+[Full changelog for 1.3.1](https://github.com/jonasfehrenbacher/touchgrass/compare/1.3.0...1.3.1)
+
+---
+
 # touchgrass 1.3.0
 
 Released: 2026-08-25

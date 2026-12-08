@@ -161,6 +161,37 @@ fn relax_current_window_min_size(window: tauri::WebviewWindow) -> Result<(), Str
     relax_webview_min_size(&window)
 }
 
+/// Removes the grass overlay's pointer input region before it covers the monitor.
+#[tauri::command]
+fn make_grass_window_click_through(app: AppHandle, label: String) -> Result<(), String> {
+    if !label.starts_with("touchgrass-grass-") {
+        return Err("Only grass border windows can use this command.".into());
+    }
+
+    let window = app
+        .get_webview_window(&label)
+        .ok_or_else(|| format!("Grass border window {label} does not exist."))?;
+
+    #[cfg(target_os = "linux")]
+    {
+        use gtk::prelude::*;
+
+        let gtk_window = window.gtk_window().map_err(|error| error.to_string())?;
+        if !gtk_window.display().supports_input_shapes() {
+            return Err("The display does not support input regions.".into());
+        }
+
+        // Tao's Linux cursor-ignore region still accepts input in one pixel.
+        gtk_window.input_shape_combine_region(Some(&gtk::cairo::Region::create()));
+        Ok(())
+    }
+
+    #[cfg(not(target_os = "linux"))]
+    window
+        .set_ignore_cursor_events(true)
+        .map_err(|error| error.to_string())
+}
+
 /// Starts the Tauri application.
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -217,7 +248,8 @@ pub fn run() {
             open_config_file,
             open_log_file,
             log_message,
-            relax_current_window_min_size
+            relax_current_window_min_size,
+            make_grass_window_click_through
         ])
         .run(tauri::generate_context!())
         .expect("failed to run touchgrass");

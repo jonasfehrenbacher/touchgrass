@@ -1,3 +1,4 @@
+import { invoke } from "@tauri-apps/api/core";
 import { availableMonitors, currentMonitor, LogicalSize, type Monitor } from "@tauri-apps/api/window";
 import { WebviewWindow } from "@tauri-apps/api/webviewWindow";
 import type { AppConfig, GrassBorderEdge, GrassBorderGenerationPattern, ThemeConfig } from "../config";
@@ -218,7 +219,7 @@ export class GrassBorderCoordinator {
         payload: GrassBorderState,
     ): Promise<boolean> {
         try {
-            await window.setIgnoreCursorEvents(true);
+            await invoke("make_grass_window_click_through", { label: window.label });
         } catch (error) {
             void Logger.warn("window", "Failed to make grass border window click-through.", error);
             await this.closeWindowAfterClickThroughFailure(window);
