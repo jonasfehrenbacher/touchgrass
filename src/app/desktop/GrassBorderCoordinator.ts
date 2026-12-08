@@ -1,4 +1,4 @@
-import { availableMonitors, currentMonitor, LogicalPosition, LogicalSize, type Monitor } from "@tauri-apps/api/window";
+import { availableMonitors, currentMonitor, LogicalSize, type Monitor } from "@tauri-apps/api/window";
 import { WebviewWindow } from "@tauri-apps/api/webviewWindow";
 import type { AppConfig, GrassBorderEdge, GrassBorderGenerationPattern, ThemeConfig } from "../config";
 import { Logger } from "../Logger";
@@ -40,26 +40,38 @@ const GRASS_BORDER_WINDOW_LABEL_PREFIX = "touchgrass-grass";
  */
 export class GrassBorderCoordinator {
     private readonly windows = new Map<string, GrassBorderWindowRecord>();
+    private syncQueue = Promise.resolve();
     private destroyed = false;
 
-    async sync(
+    sync(
         renderState: WorkdaySessionRenderState,
         config: AppConfig,
         timerTheme: ThemeConfig,
     ): Promise<void> {
         const payload = this.payload(renderState, config, timerTheme);
 
-        if (!payload) {
-            await this.closeAll();
-            return;
-        }
+        // Timer updates can arrive while a native window is still being created.
+        this.syncQueue = this.syncQueue.then(async () => {
+            if (this.destroyed) {
+                return;
+            }
+            if (!payload) {
+                await this.closeAll();
+                return;
+            }
 
-        await this.ensureWindows(config, payload);
-        await this.emitState(payload);
+            await this.ensureWindows(config, payload);
+            await this.emitState(payload);
+        }).catch((error) => {
+            void Logger.warn("window", "Failed to sync grass border windows.", error);
+        });
+
+        return this.syncQueue;
     }
 
     async destroy(): Promise<void> {
         this.destroyed = true;
+        await this.syncQueue;
         await this.closeAll();
     }
 
@@ -142,47 +154,25 @@ export class GrassBorderCoordinator {
 
             const monitorKey = this.monitorKey(target.monitor);
             const label = `${GRASS_BORDER_WINDOW_LABEL_PREFIX}-${target.index}`;
-            const existingRecord = this.windows.get(monitorKey);
+            let record = this.windows.get(monitorKey);
 
-            if (existingRecord) {
-                const applied = await this.applyWindowState(
-                    existingRecord.window,
-                    target.monitor,
-                    payload,
-                );
-                if (!applied) {
-                    this.windows.delete(monitorKey);
+            if (!record) {
+                const existing = await WebviewWindow.getByLabel(label);
+                const window = existing ?? await this.createWindow(label, payload).catch((error) => {
+                    void Logger.warn("window", "Failed to create grass border window.", { label, error });
+                    return null;
+                });
+                if (!window) {
+                    continue;
                 }
-                continue;
+
+                record = { label, monitorKey, window };
+                this.windows.set(monitorKey, record);
             }
 
-            const existing = await WebviewWindow.getByLabel(label);
-            const window = existing ?? this.createWindow(label, target.monitor, payload);
-            this.windows.set(monitorKey, { label, monitorKey, window });
-
-            if (existing) {
-                const applied = await this.applyWindowState(existing, target.monitor, payload);
-                if (!applied) {
-                    this.windows.delete(monitorKey);
-                }
-            } else {
-                void window.once("tauri://created", () => {
-                    void this.applyWindowState(window, target.monitor, payload)
-                        .then((applied) => {
-                            if (!applied) {
-                                this.windows.delete(monitorKey);
-                                return;
-                            }
-
-                            void this.emitStateTo(label, payload);
-                        });
-                });
-                void window.once("tauri://error", (event) => {
-                    void Logger.warn("window", "Failed to create grass border window.", {
-                        label,
-                        error: event.payload,
-                    });
-                });
+            const applied = await this.applyWindowState(record.window, target.monitor, payload);
+            if (!applied) {
+                this.windows.delete(monitorKey);
             }
         }
     }
@@ -196,14 +186,11 @@ export class GrassBorderCoordinator {
         return monitor ? [{ monitor, index: 0 }] : [];
     }
 
-    private createWindow(label: string, monitor: Monitor, payload: GrassBorderState): WebviewWindow {
-        const bounds = this.logicalWorkArea(monitor);
-
-        return new WebviewWindow(label, {
+    private async createWindow(label: string, payload: GrassBorderState): Promise<WebviewWindow> {
+        // Keep the window small until it is click-through.
+        const window = new WebviewWindow(label, {
             url: this.grassBorderUrl(),
             title: "touchgrass grass border",
-            x: bounds.x,
-            y: bounds.y,
             width: 1,
             height: 1,
             minWidth: 1,
@@ -217,6 +204,12 @@ export class GrassBorderCoordinator {
             focus: false,
             focusable: false,
         });
+
+        await new Promise<void>((resolve, reject) => {
+            void window.once("tauri://created", () => resolve()).catch(reject);
+            void window.once("tauri://error", (event) => reject(event.payload)).catch(reject);
+        });
+        return window;
     }
 
     private async applyWindowState(
@@ -224,8 +217,6 @@ export class GrassBorderCoordinator {
         monitor: Monitor,
         payload: GrassBorderState,
     ): Promise<boolean> {
-        const bounds = this.logicalWorkArea(monitor);
-
         try {
             await window.setIgnoreCursorEvents(true);
         } catch (error) {
@@ -236,8 +227,8 @@ export class GrassBorderCoordinator {
 
         try {
             await window.setMinSize(new LogicalSize(1, 1));
-            await window.setSize(new LogicalSize(bounds.width, bounds.height));
-            await window.setPosition(new LogicalPosition(bounds.x, bounds.y));
+            await window.setPosition(monitor.position);
+            await window.setSize(monitor.size);
             await window.setAlwaysOnTop(payload.alwaysOnTop);
             await window.setSkipTaskbar(true);
         } catch (error) {
@@ -283,17 +274,6 @@ export class GrassBorderCoordinator {
         } catch (error) {
             void Logger.warn("window", "Failed to close blocking grass border window.", error);
         }
-    }
-
-    private logicalWorkArea(monitor: Monitor): { x: number; y: number; width: number; height: number } {
-        const scale = monitor.scaleFactor;
-
-        return {
-            x: Math.round(monitor.workArea.position.x / scale),
-            y: Math.round(monitor.workArea.position.y / scale),
-            width: Math.round(monitor.workArea.size.width / scale),
-            height: Math.round(monitor.workArea.size.height / scale),
-        };
     }
 
     private monitorKey(monitor: Monitor): string {
