@@ -77,3 +77,8 @@ npm run tauri -- dev
 Build desktop packages with `npm run tauri -- build`. For Windows cross-compilation and the local documentation site, see the [developer guide](docs/vitepress/getting-started.md).
 
 For bug reports or feature ideas, [open an issue](https://github.com/jonasfehrenbacher/touchgrass/issues). If you're sending a pull request, test your change in the desktop app and include the steps you used to verify it. For a tour of the code, see the [architecture guide](docs/vitepress/architecture.md).
+
+## License
+
+This project is licensed under the GNU General Public
+License v3.0. See the [LICENSE](LICENSE) file for details.
