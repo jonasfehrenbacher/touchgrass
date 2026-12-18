@@ -1,0 +1,10 @@
+blank_issues_enabled: false
+
+contact_links:
+  - name: General questions and discussions
+    url: https://github.com/jonasfehrenbacher/touchgrass/discussions
+    about: Ask questions, share feedback or discuss ideas.
+
+  - name: Report a security vulnerability
+    url: https://github.com/jonasfehrenbacher/touchgrass/security/advisories/new
+    about: Report security vulnerabilities privately.
