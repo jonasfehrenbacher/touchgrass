@@ -1,64 +1,79 @@
-# touchgrass
+<h1 align="center">
+  <img src="src-tauri/icons/32x32.png" width="30" height="30" alt="" align="absmiddle">
+  Log off on time.
+</h1>
 
-> Your workday has an end. touchgrass makes sure you notice it.
+<p align="center">
+  <strong>touchgrass</strong> is a workday timer for Windows and Linux that nudges you when it's time to stop.
+</p>
 
-touchgrass is a lightweight desktop app that helps you stop working when your workday is over.  The app starts automatically when the computer boots and prompts you to begin your workday. It tracks your remaining work time in a small, always-visible countdown timer and makes it increasingly obvious when it is time to stop.
+<p align="center">
+  <a href="https://github.com/jonasfehrenbacher/touchgrass/releases/latest"><img src="images/preview/download.png" width="220" height="44" alt="Download touchgrass for Windows and Linux"></a>
+</p>
 
-## Dev workflow
+<p align="center">
+  <a href="images/preview/workday.webp">
+    <picture>
+      <source media="(max-width: 460px)" srcset="images/preview/workday-mobile.webp">
+      <img src="images/preview/workday.webp" width="780" alt="The touchgrass setup window shows the planned end time. After starting, a small countdown sits in the bottom-left corner of the desktop.">
+    </picture>
+  </a>
+</p>
 
-**Run:**
+## How it works
+
+1. **Set your hours.** Pick a start time and how long you plan to work. touchgrass shows when your session will end before you start it.
+2. **See what's left.** A compact countdown stays visible while you work and keeps the correct time after sleep or restart.
+3. **Call it a day.** A popup, notification, and optional chime mark the end of your workday. If you keep working, the timer counts up and grass can grow around the edges of your screen.
+
+## Install touchgrass
+
+Choose a package under **Assets** on the [latest release](https://github.com/jonasfehrenbacher/touchgrass/releases/latest).
+
+| System | Package |
+| --- | --- |
+| Windows (x64) | `-setup.exe` installer |
+| Linux (x86-64) | `.deb` for Debian and Ubuntu, `.rpm` for RPM-based distributions, or `.AppImage` as a standalone download |
+
+For the AppImage, make the downloaded file executable before opening it.
+
+## Make it yours
+
+Use the gear icon on the setup screen to open your settings. In `touchgrass.toml`, you can change the default workday length, timer position and colors, grass border, and end-of-day alerts. Restart touchgrass to apply your changes.
+
+touchgrass works offline and saves your active workday locally.
+
+<details>
+<summary>App files on Windows</summary>
+
+| File | Location |
+| --- | --- |
+| Configuration | `%APPDATA%\com.fehrenworks.touchgrass\touchgrass.toml` |
+| Saved workday | `%APPDATA%\com.fehrenworks.touchgrass\workday.json` |
+| Log | `%APPDATA%\com.fehrenworks.touchgrass\logs\touchgrass.log` |
+
+</details>
+
+<details>
+<summary>App files on Linux</summary>
+
+| File | Location |
+| --- | --- |
+| Configuration | `~/.config/com.fehrenworks.touchgrass/touchgrass.toml` |
+| Saved workday | `~/.local/share/com.fehrenworks.touchgrass/workday.json` |
+| Log | `~/.local/share/com.fehrenworks.touchgrass/logs/touchgrass.log` |
+
+</details>
+
+## Build and contribute
+
+Install Node.js, Rust, and the Tauri system dependencies listed in the [development environment guide](docs/vitepress/development-environment.md).
+
 ```bash
+npm ci
 npm run tauri -- dev
 ```
 
-**What happens:**
-```text
-🡆 Start Tauri CLI.
-🡆 Tauri reads src-tauri/tauri.conf.json.
-🡆 Tauri runs `npm run dev` (from beforeDevCommand).
-🡆 `npm run dev` starts Vite.
-🡆 Vite reads vite.config.ts.
-🡆 Vite starts the dev server at http://localhost:1420.
-🡆 Tauri starts Cargo with `cargo run` (for the Rust app in src-tauri/).
-🡆 Cargo compiles the native Tauri shell.
-🡆 The Tauri shell opens a desktop window.
-🡆 The desktop window requests http://localhost:1420 from Vite.
-🡆 Vite reads index.html, src/main.ts, and imported Svelte files.
-🡆 Vite transforms TypeScript and Svelte on demand and sends JavaScript/CSS to the Tauri window.
-🡆 When files change, Vite updates the window through hot module replacement.
-```
+Build desktop packages with `npm run tauri -- build`. For Windows cross-compilation and the local documentation site, see the [developer guide](docs/vitepress/getting-started.md).
 
-**Create & run documentation:**
-```bash
-npm run docs:dev
-```
-
-This uses **VitePress** which can combine:
-- handwritten markdown
-- TypeDoc (TypeScript API -> markdown)
-- sveld (svelte components -> markdown)
-- rustdoc (RUST API -> HTML) 
-
-VitePress is installed via npm and its data lies in this project in `docs/vitepress`.
-
-**Build on linux:**
-```bash
-$ npm run tauri -- build
-$ npm run tauri -- build --runner cargo-xwin --target x86_64-pc-windows-msvc
-```
-
-Output:
-- touchgrass/src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/touchgrass_1.0.0_x64-setup.exe
-- touchgrass/src-tauri/target/release/bundle/appimage/touchgrass_1.0.0_amd64.AppImage
-- touchgrass/src-tauri/target/release/bundle/rpm/touchgrass-1.0.0-1.x86_64.rpm
-- touchgrass/src-tauri/target/release/bundle/deb/touchgrass_1.0.0_amd64.deb
-
-## App files
-
-- Storage in linux: `~/.local/share/com.fehrenworks.touchgrass/workday.json`
-- Config in linux: `~/.config/com.fehrenworks.touchgrass/touchgrass.toml`
-- Log in linux: `~/.local/share/com.fehrenworks.touchgrass/logs/touchgrass.log`
-
-## See also
-
-- [Tech Stack](docs/vitepress/tech-stack/index.md)
+For bug reports or feature ideas, [open an issue](https://github.com/jonasfehrenbacher/touchgrass/issues). If you're sending a pull request, test your change in the desktop app and include the steps you used to verify it. For a tour of the code, see the [architecture guide](docs/vitepress/architecture.md).
