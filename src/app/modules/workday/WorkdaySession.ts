@@ -178,7 +178,7 @@ class SessionContext {
     private readonly summaryFormatter: DurationSummaryFormatter;
 
     constructor(
-        readonly config: AppConfig,
+        public config: AppConfig,
         now: Date,
         readonly i18n: I18N,
     ) {
@@ -705,6 +705,16 @@ export class WorkdaySession
      */
     tick(now = new Date()): WorkdaySessionRenderState {
         return this.machine.tick(now);
+    }
+
+    /** Updates presentation and the setup default without reloading the workday. */
+    applyConfig(config: AppConfig, now = new Date()): WorkdaySessionRenderState {
+        const defaultDuration = config.state.setup.defaultDurationSeconds;
+        if (defaultDuration !== this.ctx.config.state.setup.defaultDurationSeconds) {
+            this.ctx.setupDuration = SetupInputParser.formatDuration(defaultDuration);
+        }
+        this.ctx.config = config;
+        return this.machine.render(now);
     }
 
     /**

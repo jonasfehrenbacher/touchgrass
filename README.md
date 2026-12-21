@@ -39,7 +39,7 @@ For the AppImage, make the downloaded file executable before opening it.
 
 ## Make it yours
 
-Use the gear icon on the setup screen to open your settings. In `touchgrass.toml`, you can change the default workday length, timer position and colors, grass border, and end-of-day alerts. Restart touchgrass to apply your changes.
+Use the gear icon on the setup screen to set your default workday length, theme, timer display, grass border, and end-of-day alerts. Saved changes take effect immediately and are stored in `touchgrass.toml`. For custom palettes, timer color tiers, and other advanced options, select **Open TOML file** and restart touchgrass after editing the file.
 
 touchgrass works offline and saves your active workday locally.
 

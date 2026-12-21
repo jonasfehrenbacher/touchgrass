@@ -11,10 +11,12 @@
 
 use serde::{Deserialize, Serialize};
 use std::{
-    collections::HashMap,
+    collections::{BTreeMap, HashMap},
     env, fs,
+    io::Write,
     path::{Path, PathBuf},
 };
+use toml_edit::{Document, InlineTable, Item, Table, TableLike, Value};
 
 const CONFIG_DIR_NAME: &str = "com.fehrenworks.touchgrass";
 const CONFIG_FILE_NAME: &str = "touchgrass.toml";
@@ -627,26 +629,142 @@ impl Default for SystemDisplayConfig {
 /// Loads and validates the user `touchgrass.toml`.
 pub struct ConfigLoader;
 
+/// The source lets the settings window detect edits made after it loaded.
+#[derive(Serialize)]
+pub struct SettingsConfig {
+    pub config: AppConfig,
+    pub source: String,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+pub enum SettingValue {
+    Toggle(bool),
+    Integer(i64),
+    Decimal(f64),
+    Text(String),
+}
+
+impl From<SettingValue> for Value {
+    fn from(value: SettingValue) -> Self {
+        match value {
+            SettingValue::Toggle(value) => value.into(),
+            SettingValue::Integer(value) => value.into(),
+            SettingValue::Decimal(value) => value.into(),
+            SettingValue::Text(value) => value.into(),
+        }
+    }
+}
+
 impl ConfigLoader {
     /// Loads the runtime configuration from the user config directory.
     pub fn load() -> Result<AppConfig, String> {
+        #[cfg(debug_assertions)]
+        if Self::dev_sync_config_enabled()? {
+            Self::copy_local_config_file(&Self::config_path()?)?;
+        }
+        Ok(Self::load_settings()?.config)
+    }
+
+    pub fn load_settings() -> Result<SettingsConfig, String> {
         let path = Self::user_config_file_path()?;
         let source = Self::read_source(&path)?;
-        let config = Self::parse(&path, &source)?;
+        let config = Self::validate_config(Self::parse(&path, &source)?)?;
+        Ok(SettingsConfig { config, source })
+    }
 
-        Self::validate_config(config)
+    /// Validates the edited document before atomically replacing the config file.
+    pub fn save_settings(
+        original_source: &str,
+        changes: BTreeMap<String, SettingValue>,
+    ) -> Result<SettingsConfig, String> {
+        let path = Self::user_config_file_path()?;
+        let path = fs::canonicalize(&path)
+            .map_err(|error| format!("Failed to resolve {}: {error}", path.display()))?;
+        let source = Self::read_source(&path)?;
+        if source != original_source {
+            return Err(
+                "touchgrass.toml changed on disk. Reload settings before saving again.".into(),
+            );
+        }
+
+        let mut document = source
+            .parse::<Document>()
+            .map_err(|error| error.to_string())?;
+        for (key, value) in changes {
+            let mut segments = key.split('.').peekable();
+            let mut table: &mut dyn TableLike = document.as_table_mut();
+            let mut inline = false;
+            while let Some(segment) = segments.next() {
+                if segments.peek().is_none() {
+                    let item = table.entry(segment).or_insert(Item::None);
+                    let mut value = Value::from(value);
+                    if let Some(previous) = item.as_value() {
+                        *value.decor_mut() = previous.decor().clone();
+                    }
+                    *item = Item::Value(value);
+                    break;
+                }
+
+                let nested = table.entry(segment).or_insert_with(|| {
+                    if inline {
+                        Item::Value(InlineTable::new().into())
+                    } else {
+                        Item::Table(Table::new())
+                    }
+                });
+                inline = nested.is_inline_table();
+                table = nested
+                    .as_table_like_mut()
+                    .ok_or_else(|| format!("Cannot edit {key}."))?;
+            }
+        }
+
+        let source = document.to_string();
+        let config = Self::validate_config(Self::parse(&path, &source)?)?;
+        Self::replace_config_file(&path, &source, original_source)?;
+        Ok(SettingsConfig { config, source })
+    }
+
+    fn replace_config_file(path: &Path, source: &str, original_source: &str) -> Result<(), String> {
+        let directory = path
+            .parent()
+            .ok_or_else(|| format!("Failed to find config directory for {}.", path.display()))?;
+        let write_error = |error| format!("Failed to save {}: {error}", path.display());
+        let mut temporary = tempfile::NamedTempFile::new_in(directory).map_err(write_error)?;
+        temporary
+            .write_all(source.as_bytes())
+            .map_err(write_error)?;
+        let permissions = fs::metadata(path).map_err(write_error)?.permissions();
+        temporary
+            .as_file()
+            .set_permissions(permissions)
+            .map_err(write_error)?;
+        temporary.as_file().sync_all().map_err(write_error)?;
+
+        if Self::read_source(path)? != original_source {
+            return Err(
+                "touchgrass.toml changed on disk. Reload settings before saving again.".into(),
+            );
+        }
+        temporary
+            .persist(path)
+            .map_err(|error| write_error(error.error))?;
+        Ok(())
     }
 
     /// Returns the user configuration file path, creating the file when missing.
     pub fn user_config_file_path() -> Result<PathBuf, String> {
         let path = Self::config_path()?;
-        Self::prepare_config_file(&path)?;
+        Self::ensure_config_file(&path)?;
 
         Ok(path)
     }
 
     fn config_path() -> Result<PathBuf, String> {
-        Ok(Self::config_root()?.join(CONFIG_DIR_NAME).join(CONFIG_FILE_NAME))
+        Ok(Self::config_root()?
+            .join(CONFIG_DIR_NAME)
+            .join(CONFIG_FILE_NAME))
     }
 
     #[cfg(target_os = "windows")]
@@ -678,18 +796,6 @@ impl ConfigLoader {
         };
 
         Ok(config_root)
-    }
-
-    fn prepare_config_file(path: &Path) -> Result<(), String> {
-        #[cfg(debug_assertions)]
-        {
-            if Self::dev_sync_config_enabled()? {
-                Self::copy_local_config_file(path)?;
-                return Ok(());
-            }
-        }
-
-        Self::ensure_config_file(path)
     }
 
     fn ensure_config_file(path: &Path) -> Result<(), String> {

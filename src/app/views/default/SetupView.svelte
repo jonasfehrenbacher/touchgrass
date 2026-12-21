@@ -19,7 +19,7 @@
     export let translations: AppTranslations["setup"] = appTranslations.en.setup;
     export let onStart: ((input: { startTime: string; duration: string }) => void) | undefined = undefined;
     export let onClose: (() => void) | undefined = undefined;
-    export let onOpenConfig: (() => void) | undefined = undefined;
+    export let onOpenSettings: (() => void) | undefined = undefined;
 
     type StartMode = "current" | "custom";
 
@@ -110,10 +110,10 @@
             <button
                 class="setup__icon-button"
                 type="button"
-                aria-label={translations.openConfigFileLabel}
-                title={translations.openConfigFileLabel}
-                disabled={disabled || !onOpenConfig}
-                onclick={onOpenConfig}
+                aria-label={translations.settingsLabel}
+                title={translations.settingsLabel}
+                disabled={disabled || !onOpenSettings}
+                onclick={onOpenSettings}
             >
                 <span
                     class="setup__settings-icon"

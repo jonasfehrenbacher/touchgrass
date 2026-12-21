@@ -1,0 +1,714 @@
+<script lang="ts">
+    import { getCurrentWindow } from "@tauri-apps/api/window";
+    import { onMount } from "svelte";
+    import GrassIcon from "../../components/GrassIcon.svelte";
+    import { ConfigLoader, DEFAULT_THEME, resolveStateTheme, type AppConfig, type SettingsChanges, type SettingsConfig } from "../../config";
+    import { translations } from "../../i18n/translations";
+    import { SetupInputParser } from "../../modules/workday/SetupInputParser";
+
+    type Section = "general" | "display" | "alerts";
+    const sections: Section[] = ["general", "display", "alerts"];
+
+    function settingsValues(config: AppConfig) {
+        const { state, system } = config;
+        return {
+            language: config.language,
+            theme: config.theme,
+            "state.timer.position": state.timer.position,
+            "state.timer.show_seconds": state.timer.showSeconds,
+            "state.timer.always_on_top": state.timer.alwaysOnTop,
+            "state.timer.grass_border.enabled": state.timer.grassBorder.enabled,
+            "state.overtime.count_up": state.overtime.countUp,
+            "state.end_of_day.show_popup": state.endOfDay.showPopup,
+            "state.end_of_day.message": state.endOfDay.message,
+            "system.autostart.enabled": system.autostart.enabled,
+            "system.display.mirror_timer_on_all_monitors": system.display.mirrorTimerOnAllMonitors,
+            "system.end_of_day.notification": system.endOfDay.notification,
+            "system.end_of_day.sound": system.endOfDay.sound,
+            "system.end_of_day.sound_volume": system.endOfDay.soundVolume,
+        };
+    }
+
+    let section: Section = "general";
+    let loaded: SettingsConfig | null = null;
+    let original: ReturnType<typeof settingsValues> | null = null;
+    let draft: ReturnType<typeof settingsValues> | null = null;
+    let duration = "";
+    let originalDuration = "";
+    let durationInvalid = false;
+    let content: HTMLElement;
+    let durationInput: HTMLInputElement;
+    let busy = false;
+    let saved = false;
+    let error = "";
+    let details = "";
+
+    $: language = loaded?.config.language ?? "en";
+    $: labels = translations[language].settings;
+    $: changedValues = Object.fromEntries(
+        Object.entries(draft ?? {}).filter(([key, value]) => original?.[key as keyof ReturnType<typeof settingsValues>] !== value),
+    ) as SettingsChanges;
+    $: dirty = duration !== originalDuration || Object.keys(changedValues).length > 0;
+    $: themeNames = Object.keys(loaded?.config.themes ?? {}).sort();
+    $: settingsTheme = loaded ? resolveStateTheme(loaded.config, loaded.config.state.setup) : DEFAULT_THEME;
+    $: themeName = loaded?.config.state.setup.theme ?? loaded?.config.theme;
+    $: previewTheme = loaded && draft
+        ? resolveStateTheme({ ...loaded.config, theme: draft.theme }, loaded.config.state.timer)
+        : null;
+
+    onMount(() => {
+        void load();
+    });
+
+    function setLoaded(settings: SettingsConfig): void {
+        loaded = settings;
+        original = settingsValues(settings.config);
+        draft = { ...original };
+        originalDuration = SetupInputParser.formatDuration(settings.config.state.setup.defaultDurationSeconds);
+        duration = originalDuration;
+    }
+
+    async function load(): Promise<void> {
+        busy = true;
+        saved = false;
+        error = "";
+        details = "";
+        try {
+            setLoaded(await ConfigLoader.loadSettings());
+            durationInvalid = false;
+        } catch (reason) {
+            error = labels.loadError;
+            details = String(reason);
+        } finally {
+            busy = false;
+        }
+    }
+
+    async function save(): Promise<void> {
+        if (!loaded || !dirty || busy) return;
+
+        durationInvalid = false;
+        error = "";
+        details = "";
+        const changes = { ...changedValues };
+        if (duration !== originalDuration) {
+            const seconds = SetupInputParser.parseDurationSeconds(duration);
+            if (seconds === null) {
+                durationInvalid = true;
+                selectSection("general");
+                requestAnimationFrame(() => durationInput?.focus());
+                return;
+            }
+            changes["state.setup.default_duration_seconds"] = seconds;
+        }
+
+        busy = true;
+        try {
+            setLoaded(await ConfigLoader.saveSettings(loaded.source, changes));
+            saved = true;
+        } catch (reason) {
+            error = labels.saveError;
+            details = String(reason);
+        } finally {
+            busy = false;
+        }
+    }
+
+    function selectSection(next: Section): void {
+        section = next;
+        content?.scrollTo(0, 0);
+    }
+
+    async function openToml(): Promise<void> {
+        try {
+            await ConfigLoader.openConfigFile();
+        } catch (reason) {
+            error = translations[language].app.configOpenErrorTitle;
+            details = String(reason);
+        }
+    }
+
+    function close(): void {
+        if (busy) return;
+
+        if ("__TAURI_INTERNALS__" in window) {
+            void getCurrentWindow().close();
+        } else {
+            window.close();
+        }
+    }
+</script>
+
+<svelte:head>
+    <title>{labels.title} · touchgrass</title>
+</svelte:head>
+
+<svelte:window onkeydown={(event) => {
+    if (event.key === "Escape") close();
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
+        event.preventDefault();
+        void save();
+    }
+}} />
+
+<form
+    class="settings"
+    style:--surface={settingsTheme.backgroundColor}
+    style:--control={settingsTheme.inputBackgroundColor}
+    style:--text={settingsTheme.textColor}
+    style:--muted={settingsTheme.mutedTextColor}
+    style:--line={settingsTheme.borderColor}
+    style:--accent={settingsTheme.primaryColor}
+    style:--accent-text={settingsTheme.primaryTextColor}
+    style:--error={settingsTheme.dangerColor}
+    style:color-scheme={themeName === "light" ? "light" : "dark"}
+    lang={language}
+    onsubmit={(event) => {
+        event.preventDefault();
+        void save();
+    }}
+>
+    <aside class="settings__rail">
+        <h1 class="settings__title">
+            <span class="settings__brand"><GrassIcon size={20} color="currentColor" /></span>
+            {labels.title}
+        </h1>
+        <nav class="settings__nav" aria-label={labels.title}>
+            {#each sections as item}
+                <button
+                    class="settings__nav-item"
+                    class:settings__nav-item--active={section === item}
+                    aria-pressed={section === item}
+                    type="button"
+                    onclick={() => selectSection(item)}
+                >{labels[item]}</button>
+            {/each}
+        </nav>
+        <button class="settings__file" type="button" disabled={busy} onclick={openToml}>{labels.openToml} ↗</button>
+    </aside>
+
+    <main class="settings__main" bind:this={content}>
+        <header class="settings__header">
+            <h2>{labels[section]}</h2>
+            <p>{labels[`${section}Description`]}</p>
+        </header>
+
+        {#if error}
+            <div class="settings__error" role="alert">
+                <strong>{error}</strong>
+                <p>{details}</p>
+                <button class="settings__retry" type="button" disabled={busy} onclick={load}>{labels.reload}</button>
+            </div>
+        {/if}
+
+        {#if draft && loaded}
+            <fieldset class="settings__fields" disabled={busy}>
+                {#if section === "general"}
+                    <section class="settings__group" aria-labelledby="settings-workday">
+                        <h3 id="settings-workday">{labels.workday}</h3>
+                        <label class="settings__row">
+                            <span>
+                                {labels.duration}
+                                <small id="settings-duration-hint">{labels.durationHint}</small>
+                            </span>
+                            <input
+                                class="settings__control settings__duration"
+                                type="text"
+                                bind:this={durationInput}
+                                bind:value={duration}
+                                aria-describedby={durationInvalid ? "settings-duration-error" : "settings-duration-hint"}
+                                aria-invalid={durationInvalid}
+                                oninput={() => (durationInvalid = false)}
+                            />
+                        </label>
+                        {#if durationInvalid}
+                            <p id="settings-duration-error" class="settings__field-error" role="alert">
+                                {translations[language].workdaySession.invalidDuration}
+                            </p>
+                        {/if}
+                    </section>
+                    <section class="settings__group" aria-labelledby="settings-application">
+                        <h3 id="settings-application">{labels.application}</h3>
+                        <label class="settings__row">
+                            <span>{labels.language}</span>
+                            <select class="settings__control settings__select" bind:value={draft.language}>
+                                <option value="en" lang="en">English</option>
+                                <option value="de" lang="de">Deutsch</option>
+                            </select>
+                        </label>
+                        <label class="settings__row">
+                            <span>{labels.theme}</span>
+                            <select class="settings__control settings__select" bind:value={draft.theme}>
+                                {#each themeNames as theme}
+                                    <option value={theme}>{theme === "dark" ? labels.dark : theme === "light" ? labels.light : theme}</option>
+                                {/each}
+                            </select>
+                        </label>
+                        <label class="settings__row">
+                            <span>{labels.autostart}</span>
+                            <input class="settings__switch" type="checkbox" role="switch" bind:checked={draft["system.autostart.enabled"]} />
+                        </label>
+                    </section>
+                {:else if section === "display"}
+                    <div class="settings__preview">
+                        <span>{labels.preview}</span>
+                        <span
+                            class="settings__timer"
+                            style:background={previewTheme?.backgroundColor}
+                            style:color={loaded.config.state.timer.tiers.reduce((highest, tier) =>
+                                (tier.minRemainingRatio ?? 0) > (highest.minRemainingRatio ?? 0) ? tier : highest
+                            ).textColor}
+                        >{draft["state.timer.show_seconds"] ? "07:58:32" : "07:59"}</span>
+                    </div>
+                    <section class="settings__group" aria-labelledby="settings-timer">
+                        <h3 id="settings-timer">{labels.timer}</h3>
+                        <label class="settings__row">
+                            <span>{labels.position}</span>
+                            <select class="settings__control settings__select" bind:value={draft["state.timer.position"]}>
+                                {#if !Object.keys(labels.positions).includes(draft["state.timer.position"])}
+                                    <option value={draft["state.timer.position"]}>{draft["state.timer.position"]}</option>
+                                {/if}
+                                {#each Object.entries(labels.positions) as [value, label]}
+                                    <option {value}>{label}</option>
+                                {/each}
+                            </select>
+                        </label>
+                        <label class="settings__row">
+                            <span>{labels.seconds}</span>
+                            <input class="settings__switch" type="checkbox" role="switch" bind:checked={draft["state.timer.show_seconds"]} />
+                        </label>
+                        <label class="settings__row">
+                            <span>{labels.alwaysOnTop}</span>
+                            <input class="settings__switch" type="checkbox" role="switch" bind:checked={draft["state.timer.always_on_top"]} />
+                        </label>
+                        <label class="settings__row">
+                            <span>{labels.mirror}</span>
+                            <input class="settings__switch" type="checkbox" role="switch" bind:checked={draft["system.display.mirror_timer_on_all_monitors"]} />
+                        </label>
+                        <label class="settings__row">
+                            <span>{labels.overtime}</span>
+                            <input class="settings__switch" type="checkbox" role="switch" bind:checked={draft["state.overtime.count_up"]} />
+                        </label>
+                        <label class="settings__row">
+                            <span>{labels.grass}<small>{labels.grassDescription}</small></span>
+                            <input class="settings__switch" type="checkbox" role="switch" bind:checked={draft["state.timer.grass_border.enabled"]} />
+                        </label>
+                    </section>
+                {:else}
+                    <section class="settings__group" aria-labelledby="settings-reminders">
+                        <h3 id="settings-reminders">{labels.reminders}</h3>
+                        <label class="settings__row">
+                            <span>{labels.popup}</span>
+                            <input class="settings__switch" type="checkbox" role="switch" bind:checked={draft["state.end_of_day.show_popup"]} />
+                        </label>
+                        <label class="settings__row settings__row--stack">
+                            <span>{labels.popupMessage}</span>
+                            <textarea
+                                rows="2"
+                                class="settings__control"
+                                bind:value={draft["state.end_of_day.message"]}
+                                disabled={!draft["state.end_of_day.show_popup"]}
+                            ></textarea>
+                        </label>
+                        <label class="settings__row">
+                            <span>{labels.notification}</span>
+                            <input class="settings__switch" type="checkbox" role="switch" bind:checked={draft["system.end_of_day.notification"]} />
+                        </label>
+                        <label class="settings__row">
+                            <span>{labels.sound}</span>
+                            <input class="settings__switch" type="checkbox" role="switch" bind:checked={draft["system.end_of_day.sound"]} />
+                        </label>
+                        <label class="settings__row">
+                            <span>{labels.volume}</span>
+                            <span class="settings__volume">
+                                <input
+                                    type="range"
+                                    min="0"
+                                    max="1"
+                                    step="0.01"
+                                    bind:value={draft["system.end_of_day.sound_volume"]}
+                                    disabled={!draft["system.end_of_day.sound"]}
+                                    aria-label={labels.volume}
+                                />
+                                <output>{Math.round(draft["system.end_of_day.sound_volume"] * 100)}%</output>
+                            </span>
+                        </label>
+                    </section>
+                {/if}
+            </fieldset>
+        {:else if busy}
+            <p role="status">{labels.loading}</p>
+        {/if}
+    </main>
+
+    <footer class="settings__footer">
+        <p class="settings__status" class:settings__status--saved={saved && !dirty} role="status">
+            {#if dirty}{labels.unsaved}{:else if saved}{labels.saved}{/if}
+        </p>
+        <button class="settings__button" type="button" disabled={busy} onclick={close}>{dirty ? labels.cancel : labels.close}</button>
+        <button class="settings__button settings__button--primary" type="submit" disabled={!dirty || busy}>
+            {busy && dirty ? labels.saving : labels.save}
+        </button>
+    </footer>
+</form>
+
+<style>
+    .settings {
+        --rail: color-mix(in srgb, var(--surface) 72%, var(--control));
+        --card: color-mix(in srgb, var(--surface) 96%, var(--text));
+        --accent-surface: color-mix(in srgb, var(--accent) 16%, var(--surface));
+
+        display: grid;
+        grid-template-columns: 196px minmax(0, 1fr);
+        grid-template-rows: minmax(0, 1fr) auto;
+        height: 100vh;
+        overflow: hidden;
+        /* Base the translucent panel color on the theme's input background. */
+        background: linear-gradient(var(--surface), var(--surface)), var(--control);
+        color: var(--text);
+        font-size: 0.875rem;
+    }
+
+    .settings__rail {
+        display: flex;
+        flex-direction: column;
+        gap: 30px;
+        min-width: 0;
+        padding: 27px 16px 20px;
+        border-right: 1px solid var(--line);
+        background: var(--rail);
+    }
+
+    .settings__title {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        margin: 0 0 0 4px;
+        font-size: 1rem;
+        letter-spacing: -0.02em;
+    }
+
+    .settings__brand {
+        display: grid;
+        flex-shrink: 0;
+        width: 34px;
+        height: 34px;
+        place-items: center;
+        border-radius: 10px;
+        background: var(--accent-surface);
+        color: var(--accent);
+    }
+
+    .settings__nav {
+        display: grid;
+        gap: 5px;
+    }
+
+    .settings__nav-item,
+    .settings__file {
+        border: 0;
+        border-radius: 8px;
+        background: transparent;
+        color: var(--muted);
+        padding: 10px 12px;
+        text-align: left;
+    }
+
+    .settings__nav-item:hover,
+    .settings__file:hover {
+        background: var(--card);
+        color: var(--text);
+    }
+
+    .settings__nav-item--active,
+    .settings__nav-item--active:hover {
+        background: var(--accent-surface);
+        color: var(--accent);
+        font-weight: 650;
+    }
+
+    .settings__file {
+        align-self: flex-start;
+        margin-top: auto;
+        font-size: 0.8rem;
+    }
+
+    .settings__main {
+        overflow: auto;
+        padding: 30px 32px 28px;
+        scrollbar-color: var(--line) transparent;
+    }
+
+    .settings__header {
+        margin-bottom: 25px;
+    }
+
+    .settings__header h2 {
+        margin: 0 0 7px;
+        font-size: 1.8rem;
+        letter-spacing: -0.045em;
+        line-height: 1.15;
+    }
+
+    .settings__header p,
+    .settings__error p {
+        margin: 0;
+        color: var(--muted);
+        line-height: 1.5;
+    }
+
+    .settings__fields {
+        display: grid;
+        gap: 17px;
+        min-width: 0;
+        margin: 0;
+        border: 0;
+        padding: 0;
+    }
+
+    .settings__group,
+    .settings__preview,
+    .settings__error {
+        overflow-wrap: anywhere;
+        border: 1px solid var(--line);
+        border-radius: 13px;
+        background: var(--card);
+    }
+
+    .settings__group h3 {
+        margin: 0;
+        padding: 13px 17px;
+        color: var(--muted);
+        font-size: 0.75rem;
+        font-weight: 700;
+        letter-spacing: 0.055em;
+        text-transform: uppercase;
+    }
+
+    .settings__row,
+    .settings__preview {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        min-height: 53px;
+        padding: 10px 17px;
+        font-weight: 550;
+    }
+
+    .settings__row {
+        border-top: 1px solid var(--line);
+    }
+
+    .settings__row--stack {
+        align-items: stretch;
+        flex-direction: column;
+        gap: 8px;
+    }
+
+    .settings__row small {
+        display: block;
+        margin-top: 4px;
+        color: var(--muted);
+        font-size: 0.76rem;
+        font-weight: 400;
+    }
+
+    .settings__control {
+        min-width: 0;
+        max-width: 52%;
+        border: 1px solid var(--line);
+        border-radius: 7px;
+        padding: 7px 9px;
+        background: var(--control);
+        color: var(--text);
+        font: inherit;
+        font-weight: 450;
+    }
+
+    .settings__select {
+        appearance: none;
+        padding-right: 28px;
+        background-image:
+            linear-gradient(45deg, transparent 50%, var(--muted) 50%),
+            linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+        background-position: right 15px center, right 10px center;
+        background-repeat: no-repeat;
+        background-size: 5px 5px;
+    }
+
+    .settings__row--stack .settings__control {
+        max-width: 100%;
+        resize: vertical;
+    }
+
+    .settings__duration {
+        width: 7em;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .settings__switch {
+        appearance: none;
+        display: grid;
+        flex: 0 0 38px;
+        align-items: center;
+        width: 38px;
+        height: 22px;
+        margin: 0;
+        border: 1px solid var(--line);
+        border-radius: 20px;
+        padding: 0 3px;
+        background: var(--control);
+        color: var(--muted);
+        cursor: pointer;
+    }
+
+    .settings__switch::before {
+        content: "";
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        background: currentColor;
+    }
+
+    .settings__switch:checked {
+        justify-items: end;
+        border-color: var(--accent);
+        background: var(--accent);
+        color: var(--accent-text);
+    }
+
+    .settings__timer {
+        border: 1px solid var(--line);
+        border-radius: 20px;
+        padding: 5px 13px;
+        font-size: 1rem;
+        font-variant-numeric: tabular-nums;
+        font-weight: 700;
+    }
+
+    .settings__volume {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        max-width: 56%;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .settings__volume input {
+        width: 110px;
+        min-width: 0;
+        accent-color: var(--accent);
+    }
+
+    .settings__volume output {
+        min-width: 3.2em;
+        text-align: end;
+    }
+
+    .settings__error {
+        margin-bottom: 17px;
+        padding: 13px 17px;
+    }
+
+    .settings__error strong,
+    .settings__field-error {
+        color: var(--error);
+    }
+
+    .settings__field-error {
+        margin: 0;
+        padding: 0 17px 12px;
+        font-size: 0.8rem;
+    }
+
+    .settings__retry {
+        margin-top: 8px;
+        border: 0;
+        padding: 0;
+        background: none;
+        color: var(--accent);
+        text-decoration: underline;
+    }
+
+    .settings__footer {
+        grid-column: 1 / -1;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 9px;
+        border-top: 1px solid var(--line);
+        padding: 13px 23px;
+        background: var(--rail);
+    }
+
+    .settings__status {
+        margin: 0 auto 0 0;
+        color: var(--muted);
+        font-size: 0.8rem;
+    }
+
+    .settings__status--saved {
+        color: var(--accent);
+    }
+
+    .settings__button {
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 8px 14px;
+        background: var(--card);
+        color: var(--text);
+        font-weight: 650;
+    }
+
+    .settings__button--primary {
+        border-color: var(--accent);
+        background: var(--accent);
+        color: var(--accent-text);
+    }
+
+    .settings__button:hover:not(:disabled) {
+        filter: brightness(1.13);
+    }
+
+    .settings__button:disabled {
+        opacity: 0.48;
+    }
+
+    .settings :focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 3px;
+    }
+
+    @media (max-width: 620px) {
+        .settings {
+            grid-template-columns: minmax(0, 1fr);
+            grid-template-rows: auto minmax(0, 1fr) auto;
+        }
+
+        .settings__rail {
+            flex-flow: row wrap;
+            align-items: center;
+            gap: 8px;
+            padding: 12px 16px;
+            border-right: 0;
+            border-bottom: 1px solid var(--line);
+        }
+
+        .settings__nav {
+            order: 1;
+            display: flex;
+            width: 100%;
+        }
+
+        .settings__file {
+            align-self: center;
+            margin: 0 0 0 auto;
+        }
+
+        .settings__main {
+            padding: 20px 16px;
+        }
+    }
+</style>

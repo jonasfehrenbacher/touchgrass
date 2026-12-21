@@ -2,7 +2,7 @@
     import type { Event as TauriEvent } from "@tauri-apps/api/event";
     import { getCurrentWindow } from "@tauri-apps/api/window";
     import { onDestroy, onMount } from "svelte";
-    import { ConfigLoader, DEFAULT_THEME, resolveStateTheme, type AppConfig, type StateThemeConfig, type ThemeConfig } from "./config";
+    import { ConfigLoader, DEFAULT_THEME, SETTINGS_SAVED_EVENT, resolveStateTheme, type AppConfig, type StateThemeConfig, type ThemeConfig } from "./config";
     import { EndOfDayEffects } from "./desktop/EndOfDayEffects";
     import {
         GrassBorderCoordinator,
@@ -85,6 +85,8 @@
     let grassBorderState: GrassBorderState | null = null;
     let stopTimerMirrorListener: (() => void) | null = null;
     let stopGrassBorderListener: (() => void) | null = null;
+    let stopSettingsListener: (() => void) | null = null;
+    let openingSettings = false;
 
     // Svelte reruns this reactive statement whenever renderState.status changes.
     $: isTimerScreen = timerScreenStatuses.includes(renderState.status);
@@ -154,6 +156,16 @@
         try {
             await Logger.info("startup", "Loading configuration.");
             config = await ConfigLoader.load();
+            if (isTauriAvailable) {
+                stopSettingsListener = await getCurrentWindow().listen<AppConfig>(SETTINGS_SAVED_EVENT, ({ payload }) => {
+                    config = payload;
+                    i18n.setLanguage(payload.language);
+                    activeTranslations = i18n.translations;
+                    if (session) {
+                        renderState = session.applyConfig(payload);
+                    }
+                });
+            }
             i18n.setLanguage(config.language);
             activeTranslations = i18n.translations;
             await Logger.info("startup", "Configuration loaded.");
@@ -179,6 +191,7 @@
         stopTimerUpdates();
         stopTimerMirrorListener?.();
         stopGrassBorderListener?.();
+        stopSettingsListener?.();
         void timerMirrorCoordinator?.destroy();
         void grassBorderCoordinator?.destroy();
     });
@@ -211,6 +224,23 @@
                 error,
                 "config.open",
             );
+        }
+    }
+
+    async function openSettings(): Promise<void> {
+        if (openingSettings) return;
+        openingSettings = true;
+        try {
+            await ConfigLoader.openSettings(activeTranslations.settings.title);
+        } catch (error) {
+            showAppError(
+                activeTranslations.settings.openError,
+                activeTranslations.settings.loadError,
+                error,
+                "settings.open",
+            );
+        } finally {
+            openingSettings = false;
         }
     }
 
@@ -486,6 +516,6 @@
         translations={activeTranslations.setup}
         onStart={startWorkday}
         onClose={closeApp}
-        onOpenConfig={openConfigFile}
+        onOpenSettings={openSettings}
     />
 {/if}

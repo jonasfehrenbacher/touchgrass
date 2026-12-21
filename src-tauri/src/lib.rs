@@ -7,13 +7,73 @@ mod config;
 mod logger;
 
 use logger::Logger;
-use tauri::{AppHandle, Manager};
+use std::collections::BTreeMap;
+use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
+
+const SETTINGS_WINDOW_LABEL: &str = "settings";
 
 /// Loads the runtime application configuration for the frontend.
 #[tauri::command]
 fn get_config() -> Result<config::AppConfig, String> {
     config::ConfigLoader::load()
+}
+
+#[tauri::command]
+async fn open_settings(app: AppHandle, window: WebviewWindow, title: String) -> Result<(), String> {
+    if let Some(settings) = app.get_webview_window(SETTINGS_WINDOW_LABEL) {
+        return settings
+            .unminimize()
+            .and_then(|_| settings.set_focus())
+            .map_err(|error| error.to_string());
+    }
+
+    WebviewWindowBuilder::new(
+        &app,
+        SETTINGS_WINDOW_LABEL,
+        WebviewUrl::App("index.html?touchgrass_window=settings".into()),
+    )
+    .title(title)
+    .inner_size(820.0, 620.0)
+    .min_inner_size(420.0, 440.0)
+    .center()
+    .parent(&window)
+    .and_then(WebviewWindowBuilder::build)
+    .map(|_| ())
+    .map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+fn get_settings() -> Result<config::SettingsConfig, String> {
+    config::ConfigLoader::load_settings()
+}
+
+#[tauri::command]
+fn save_settings(
+    app: AppHandle,
+    window: WebviewWindow,
+    source: String,
+    changes: BTreeMap<String, config::SettingValue>,
+) -> Result<config::SettingsConfig, String> {
+    if window.label() != SETTINGS_WINDOW_LABEL {
+        return Err("Settings can only be saved from the settings window.".into());
+    }
+
+    let update_autostart = changes.contains_key("system.autostart.enabled");
+    let settings = config::ConfigLoader::save_settings(&source, changes)?;
+    if update_autostart {
+        DesktopIntegration::apply_autostart(&app, settings.config.system.autostart.enabled);
+    }
+    if let Err(error) = app.emit_to("main", "touchgrass-settings-saved", &settings.config) {
+        DesktopIntegration::log(
+            &app,
+            "ERROR",
+            "config",
+            "Failed to apply saved settings in the main window.",
+            Some(&error.to_string()),
+        );
+    }
+    Ok(settings)
 }
 
 /// Opens the user `touchgrass.toml` with the operating system's default handler.
@@ -90,7 +150,7 @@ impl DesktopIntegration {
             Ok(config) => config,
             Err(error) => {
                 Self::log(
-                    app,
+                    app.handle(),
                     "ERROR",
                     "config",
                     "Skipping desktop integration; config load failed.",
@@ -100,11 +160,11 @@ impl DesktopIntegration {
             }
         };
 
-        Self::apply_autostart(app, config.system.autostart.enabled);
+        Self::apply_autostart(app.handle(), config.system.autostart.enabled);
     }
 
     /// Enables or disables OS autostart to match the configured preference.
-    fn apply_autostart(app: &tauri::App, launch_on_boot: bool) {
+    fn apply_autostart(app: &AppHandle, launch_on_boot: bool) {
         let manager = app.autolaunch();
 
         let result = if launch_on_boot {
@@ -124,9 +184,8 @@ impl DesktopIntegration {
         }
     }
 
-    fn log(app: &tauri::App, level: &str, category: &str, message: &str, details: Option<&str>) {
-        let handle = app.handle().clone();
-        if let Ok(logger) = Logger::from_app(&handle) {
+    fn log(app: &AppHandle, level: &str, category: &str, message: &str, details: Option<&str>) {
+        if let Ok(logger) = Logger::from_app(app) {
             let _ = logger.log(level, category, message, details);
         }
     }
@@ -225,6 +284,16 @@ pub fn run() {
             }
 
             DesktopIntegration::apply(app);
+            if let Some(window) = app.get_webview_window("main") {
+                let handle = app.handle().clone();
+                window.on_window_event(move |event| {
+                    if matches!(event, tauri::WindowEvent::Destroyed) {
+                        if let Some(settings) = handle.get_webview_window(SETTINGS_WINDOW_LABEL) {
+                            let _ = settings.destroy();
+                        }
+                    }
+                });
+            }
             if let (Some(window), Some(icon)) =
                 (app.get_webview_window("main"), app.default_window_icon())
             {
@@ -245,6 +314,9 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             get_config,
+            open_settings,
+            get_settings,
+            save_settings,
             open_config_file,
             open_log_file,
             log_message,

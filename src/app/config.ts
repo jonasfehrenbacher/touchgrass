@@ -9,6 +9,15 @@ export interface AppConfig {
     system: SystemConfig;
 }
 
+export const SETTINGS_SAVED_EVENT = "touchgrass-settings-saved";
+
+export interface SettingsConfig {
+    config: AppConfig;
+    source: string;
+}
+
+export type SettingsChanges = Record<string, boolean | number | string>;
+
 export interface ThemeConfig {
     backgroundColor: string;
     textColor: string;
@@ -271,6 +280,33 @@ export class ConfigLoader {
         }
 
         return invoke<void>('open_config_file');
+    }
+
+    static openSettings(title: string): Promise<void> {
+        if (this.isTauriAvailable()) {
+            return invoke('open_settings', { title });
+        }
+
+        const url = new URL(window.location.href);
+        url.searchParams.set('touchgrass_window', 'settings');
+        window.open(url, 'touchgrass-settings', 'popup,width=820,height=620');
+        return Promise.resolve();
+    }
+
+    static loadSettings(): Promise<SettingsConfig> {
+        if (this.isTauriAvailable()) {
+            return invoke('get_settings');
+        }
+
+        return this.load().then((config) => ({ config, source: '' }));
+    }
+
+    static saveSettings(source: string, changes: SettingsChanges): Promise<SettingsConfig> {
+        if (!this.isTauriAvailable()) {
+            return Promise.reject(new Error('Saving settings requires the desktop app.'));
+        }
+
+        return invoke('save_settings', { source, changes });
     }
 
     /**
