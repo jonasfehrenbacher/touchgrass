@@ -303,8 +303,12 @@ pub struct SetupStateConfig {
     #[serde(flatten)]
     /// Optional setup palette selection and overrides.
     pub style: StateThemeConfig,
+    /// Default local clock time as HH:MM. Omit to use the current time.
+    pub default_start_time: Option<String>,
     /// Default planned workday duration in seconds presented by the setup screen.
     pub default_duration_seconds: i64,
+    /// Optional defaults for individual days of the week.
+    pub weekdays: BTreeMap<String, WeekdayScheduleConfig>,
     /// Where the setup window is placed on screen.
     pub position: String,
     /// Whether the setup window should stay above normal windows.
@@ -317,12 +321,25 @@ impl Default for SetupStateConfig {
     fn default() -> Self {
         Self {
             style: StateThemeConfig::default(),
+            default_start_time: None,
             default_duration_seconds: Defaults::SETUP_DEFAULT_DURATION_SECONDS,
+            weekdays: BTreeMap::new(),
             position: Defaults::SETUP_POSITION.to_string(),
             always_on_top: Defaults::SETUP_ALWAYS_ON_TOP,
             milky_glass: Defaults::SETUP_MILKY_GLASS,
         }
     }
+}
+
+#[derive(Debug, Default, Deserialize, Serialize)]
+#[serde(default, rename_all(serialize = "camelCase"))]
+pub struct WeekdayScheduleConfig {
+    /// Omit to use the shared start time.
+    pub start_time: Option<String>,
+    /// Omit to use the shared duration.
+    pub duration_seconds: Option<i64>,
+    /// Set to false for a day off. Omit to use the normal schedule.
+    pub working: Option<bool>,
 }
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -643,16 +660,18 @@ pub enum SettingValue {
     Integer(i64),
     Decimal(f64),
     Text(String),
+    Unset(()),
 }
 
-impl From<SettingValue> for Value {
-    fn from(value: SettingValue) -> Self {
-        match value {
-            SettingValue::Toggle(value) => value.into(),
-            SettingValue::Integer(value) => value.into(),
-            SettingValue::Decimal(value) => value.into(),
-            SettingValue::Text(value) => value.into(),
-        }
+impl SettingValue {
+    fn into_value(self) -> Option<Value> {
+        Some(match self {
+            Self::Toggle(value) => value.into(),
+            Self::Integer(value) => value.into(),
+            Self::Decimal(value) => value.into(),
+            Self::Text(value) => value.into(),
+            Self::Unset(()) => return None,
+        })
     }
 }
 
@@ -697,12 +716,15 @@ impl ConfigLoader {
             let mut inline = false;
             while let Some(segment) = segments.next() {
                 if segments.peek().is_none() {
-                    let item = table.entry(segment).or_insert(Item::None);
-                    let mut value = Value::from(value);
-                    if let Some(previous) = item.as_value() {
-                        *value.decor_mut() = previous.decor().clone();
+                    if let Some(mut value) = value.into_value() {
+                        let item = table.entry(segment).or_insert(Item::None);
+                        if let Some(previous) = item.as_value() {
+                            *value.decor_mut() = previous.decor().clone();
+                        }
+                        *item = Item::Value(value);
+                    } else {
+                        table.remove(segment);
                     }
-                    *item = Item::Value(value);
                     break;
                 }
 
@@ -1098,13 +1120,76 @@ impl ConfigLoader {
     }
 
     fn validate_setup(config: &SetupStateConfig) -> Result<(), String> {
-        if config.default_duration_seconds <= 0 {
-            return Err(
-                "state.setup.default_duration_seconds must be greater than zero.".to_string(),
-            );
+        const WEEKDAYS: [&str; 7] = [
+            "monday",
+            "tuesday",
+            "wednesday",
+            "thursday",
+            "friday",
+            "saturday",
+            "sunday",
+        ];
+
+        Self::validate_start_time(
+            "state.setup.default_start_time",
+            config.default_start_time.as_deref(),
+        )?;
+        Self::validate_work_duration(
+            "state.setup.default_duration_seconds",
+            config.default_duration_seconds,
+        )?;
+
+        for (day, schedule) in &config.weekdays {
+            if !WEEKDAYS.contains(&day.as_str()) {
+                return Err(format!(
+                    "state.setup.weekdays.{day} must use a day name from monday to sunday."
+                ));
+            }
+
+            Self::validate_start_time(
+                &format!("state.setup.weekdays.{day}.start_time"),
+                schedule.start_time.as_deref(),
+            )?;
+            if let Some(duration) = schedule.duration_seconds {
+                Self::validate_work_duration(
+                    &format!("state.setup.weekdays.{day}.duration_seconds"),
+                    duration,
+                )?;
+            }
         }
 
         Ok(())
+    }
+
+    fn validate_start_time(path: &str, time: Option<&str>) -> Result<(), String> {
+        let Some(time) = time else {
+            return Ok(());
+        };
+        let valid = time.split_once(':').is_some_and(|(hours, minutes)| {
+            hours.len() == 2
+                && minutes.len() == 2
+                && hours
+                    .bytes()
+                    .chain(minutes.bytes())
+                    .all(|byte| byte.is_ascii_digit())
+                && hours.parse::<u8>().is_ok_and(|value| value < 24)
+                && minutes.parse::<u8>().is_ok_and(|value| value < 60)
+        });
+        if valid {
+            Ok(())
+        } else {
+            Err(format!(
+                "{path} must be a local time in HH:MM format (00:00 to 23:59)."
+            ))
+        }
+    }
+
+    fn validate_work_duration(path: &str, duration: i64) -> Result<(), String> {
+        if duration > 0 {
+            Ok(())
+        } else {
+            Err(format!("{path} must be greater than zero."))
+        }
     }
 
     fn validate_timer(config: &TimerStateConfig) -> Result<(), String> {

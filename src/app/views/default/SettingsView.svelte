@@ -2,11 +2,18 @@
     import { getCurrentWindow } from "@tauri-apps/api/window";
     import { onMount } from "svelte";
     import GrassIcon from "../../components/GrassIcon.svelte";
-    import { ConfigLoader, DEFAULT_THEME, resolveStateTheme, type AppConfig, type SettingsChanges, type SettingsConfig } from "../../config";
+    import { ConfigLoader, DEFAULT_THEME, WEEKDAYS, resolveStateTheme, type AppConfig, type SettingsChanges, type SettingsConfig, type SetupStateConfig, type Weekday } from "../../config";
     import { translations } from "../../i18n/translations";
     import { SetupInputParser } from "../../modules/workday/SetupInputParser";
 
     type Section = "general" | "display" | "alerts";
+    type ScheduleFields = { startTime: string; duration: string };
+    type ScheduleDay = "default" | Weekday;
+    type ScheduleField = "start" | "duration";
+    type ScheduleDayDraft = ScheduleFields & { dayOff: boolean };
+    type ScheduleDraft = ScheduleFields & {
+        weekdays: Record<Weekday, ScheduleDayDraft>;
+    };
     const sections: Section[] = ["general", "display", "alerts"];
     const positionSettings = [
         { key: "state.timer.position", label: "position" },
@@ -35,15 +42,30 @@
         };
     }
 
+    function scheduleValues(setup: SetupStateConfig): ScheduleDraft {
+        return {
+            startTime: setup.defaultStartTime ?? "",
+            duration: SetupInputParser.formatDuration(setup.defaultDurationSeconds),
+            weekdays: Object.fromEntries(WEEKDAYS.map((day) => {
+                const override = setup.weekdays[day];
+                return [day, {
+                    startTime: override?.startTime ?? "",
+                    duration: override?.durationSeconds == null ? "" : SetupInputParser.formatDuration(override.durationSeconds),
+                    dayOff: override?.working === false,
+                }];
+            })) as ScheduleDraft["weekdays"],
+        };
+    }
+
     let section: Section = "general";
     let loaded: SettingsConfig | null = null;
     let original: ReturnType<typeof settingsValues> | null = null;
     let draft: ReturnType<typeof settingsValues> | null = null;
-    let duration = "";
-    let originalDuration = "";
-    let durationInvalid = false;
+    let schedule: ScheduleDraft | null = null;
+    let originalSchedule: ScheduleDraft | null = null;
+    let invalidSchedule: { day: ScheduleDay; field: ScheduleField } | null = null;
+    let showWeekdays = false;
     let content: HTMLElement;
-    let durationInput: HTMLInputElement;
     let busy = false;
     let choosingSoundFile = false;
     let soundFileError = "";
@@ -56,7 +78,7 @@
     $: changedValues = Object.fromEntries(
         Object.entries(draft ?? {}).filter(([key, value]) => original?.[key as keyof ReturnType<typeof settingsValues>] !== value),
     ) as SettingsChanges;
-    $: dirty = duration !== originalDuration || Object.keys(changedValues).length > 0;
+    $: dirty = JSON.stringify(schedule) !== JSON.stringify(originalSchedule) || Object.keys(changedValues).length > 0;
     $: themeNames = Object.keys(loaded?.config.themes ?? {}).sort();
     $: soundFile = draft?.["system.end_of_day.sound_file"] ?? "";
     $: soundFileName = soundFile.split(/[\\/]/).pop() || soundFile;
@@ -74,8 +96,9 @@
         loaded = settings;
         original = settingsValues(settings.config);
         draft = { ...original };
-        originalDuration = SetupInputParser.formatDuration(settings.config.state.setup.defaultDurationSeconds);
-        duration = originalDuration;
+        originalSchedule = scheduleValues(settings.config.state.setup);
+        schedule = scheduleValues(settings.config.state.setup);
+        invalidSchedule = null;
         soundFileError = "";
     }
 
@@ -86,7 +109,6 @@
         details = "";
         try {
             setLoaded(await ConfigLoader.loadSettings());
-            durationInvalid = false;
         } catch (reason) {
             error = labels.loadError;
             details = String(reason);
@@ -96,21 +118,27 @@
     }
 
     async function save(): Promise<void> {
-        if (!loaded || !dirty || busy) return;
+        if (!loaded || !schedule || !originalSchedule || !dirty || busy) return;
 
-        durationInvalid = false;
+        invalidSchedule = null;
         error = "";
         details = "";
         const changes = { ...changedValues };
-        if (duration !== originalDuration) {
-            const seconds = SetupInputParser.parseDurationSeconds(duration);
-            if (seconds === null) {
-                durationInvalid = true;
-                selectSection("general");
-                requestAnimationFrame(() => durationInput?.focus());
-                return;
+        if (!addScheduleChanges(changes, "default", schedule, originalSchedule)) return;
+
+        for (const day of WEEKDAYS) {
+            const entry = schedule.weekdays[day];
+            const previous = originalSchedule.weekdays[day];
+            const path = `state.setup.weekdays.${day}`;
+            if (entry.dayOff !== previous.dayOff) {
+                changes[`${path}.working`] = entry.dayOff ? false : null;
             }
-            changes["state.setup.default_duration_seconds"] = seconds;
+            if (!entry.dayOff && !addScheduleChanges(changes, day, entry, previous)) return;
+        }
+
+        if (Object.keys(changes).length === 0) {
+            setLoaded(loaded);
+            return;
         }
 
         busy = true;
@@ -123,6 +151,36 @@
         } finally {
             busy = false;
         }
+    }
+
+    function addScheduleChanges(changes: SettingsChanges, day: ScheduleDay, draft: ScheduleFields, previous: ScheduleFields): boolean {
+        const shared = day === "default";
+        const path = shared ? "state.setup" : `state.setup.weekdays.${day}`;
+        const startTime = draft.startTime.trim();
+        if (startTime !== previous.startTime) {
+            if (startTime && !SetupInputParser.parseStartTime(startTime, new Date())) {
+                return showScheduleError(day, "start");
+            }
+            changes[`${path}.${shared ? "default_start_time" : "start_time"}`] = startTime || null;
+        }
+
+        const duration = draft.duration.trim();
+        if (duration !== previous.duration) {
+            const seconds = SetupInputParser.parseDurationSeconds(duration);
+            if (seconds === null && (shared || duration !== "")) {
+                return showScheduleError(day, "duration");
+            }
+            changes[`${path}.${shared ? "default_duration_seconds" : "duration_seconds"}`] = seconds;
+        }
+        return true;
+    }
+
+    function showScheduleError(day: ScheduleDay, field: ScheduleField): false {
+        invalidSchedule = { day, field };
+        if (day !== "default") showWeekdays = true;
+        selectSection("general");
+        requestAnimationFrame(() => document.getElementById(`settings-${field}-${day}`)?.focus());
+        return false;
     }
 
     function selectSection(next: Section): void {
@@ -229,31 +287,99 @@
             </div>
         {/if}
 
-        {#if draft && loaded}
+        {#if draft && loaded && schedule}
             <fieldset class="settings__fields" disabled={busy}>
                 {#if section === "general"}
                     <section class="settings__group" aria-labelledby="settings-workday">
                         <h3 id="settings-workday">{labels.workday}</h3>
                         <label class="settings__row">
                             <span>
+                                {labels.defaultStartTime}
+                                <small id="settings-default-start-hint">{labels.defaultStartTimeHint}</small>
+                            </span>
+                            <input
+                                id="settings-start-default"
+                                class="settings__control settings__start-time"
+                                type="text"
+                                placeholder={translations[language].setup.currentTimeOption}
+                                bind:value={schedule.startTime}
+                                aria-describedby={invalidSchedule?.day === "default" && invalidSchedule.field === "start" ? "settings-schedule-error-default" : "settings-default-start-hint"}
+                                aria-invalid={invalidSchedule?.day === "default" && invalidSchedule.field === "start"}
+                                oninput={() => (invalidSchedule = null)}
+                            />
+                        </label>
+                        <label class="settings__row">
+                            <span>
                                 {labels.duration}
                                 <small id="settings-duration-hint">{labels.durationHint}</small>
                             </span>
                             <input
+                                id="settings-duration-default"
                                 class="settings__control settings__duration"
                                 type="text"
-                                bind:this={durationInput}
-                                bind:value={duration}
-                                aria-describedby={durationInvalid ? "settings-duration-error" : "settings-duration-hint"}
-                                aria-invalid={durationInvalid}
-                                oninput={() => (durationInvalid = false)}
+                                bind:value={schedule.duration}
+                                aria-describedby={invalidSchedule?.day === "default" && invalidSchedule.field === "duration" ? "settings-schedule-error-default" : "settings-duration-hint"}
+                                aria-invalid={invalidSchedule?.day === "default" && invalidSchedule.field === "duration"}
+                                oninput={() => (invalidSchedule = null)}
                             />
                         </label>
-                        {#if durationInvalid}
-                            <p id="settings-duration-error" class="settings__field-error" role="alert">
-                                {translations[language].workdaySession.invalidDuration}
+                        {#if invalidSchedule?.day === "default"}
+                            <p id="settings-schedule-error-default" class="settings__field-error" role="alert">
+                                {invalidSchedule.field === "start" ? labels.invalidScheduleStart : translations[language].workdaySession.invalidDuration}
                             </p>
                         {/if}
+                        <details class="settings__schedule" bind:open={showWeekdays}>
+                            <summary class="settings__disclosure">{labels.weekdayOverrides}</summary>
+                            <p class="settings__schedule-hint" id="settings-weekday-hint">{labels.weekdayOverrideHint}</p>
+                            {#each WEEKDAYS as day}
+                                <fieldset class="settings__weekday">
+                                    <legend class="settings__weekday-name">{labels.weekdays[day]}</legend>
+                                    <label class="settings__weekday-field">
+                                        <span>{labels.weekdayStartTime}</span>
+                                        <input
+                                            id={`settings-start-${day}`}
+                                            class="settings__control"
+                                            type="text"
+                                            placeholder={labels.useDefault}
+                                            bind:value={schedule.weekdays[day].startTime}
+                                            disabled={schedule.weekdays[day].dayOff}
+                                            aria-describedby={invalidSchedule?.day === day && invalidSchedule.field === "start" ? `settings-schedule-error-${day}` : "settings-weekday-hint"}
+                                            aria-invalid={invalidSchedule?.day === day && invalidSchedule.field === "start"}
+                                            oninput={() => (invalidSchedule = null)}
+                                        />
+                                    </label>
+                                    <label class="settings__weekday-field">
+                                        <span>{labels.weekdayDuration}</span>
+                                        <input
+                                            id={`settings-duration-${day}`}
+                                            class="settings__control"
+                                            type="text"
+                                            placeholder={labels.useDefault}
+                                            bind:value={schedule.weekdays[day].duration}
+                                            disabled={schedule.weekdays[day].dayOff}
+                                            aria-describedby={invalidSchedule?.day === day && invalidSchedule.field === "duration" ? `settings-schedule-error-${day}` : "settings-weekday-hint"}
+                                            aria-invalid={invalidSchedule?.day === day && invalidSchedule.field === "duration"}
+                                            oninput={() => (invalidSchedule = null)}
+                                        />
+                                    </label>
+                                    <label class="settings__weekday-field settings__weekday-day-off">
+                                        <span>{labels.dayOff}</span>
+                                        <input
+                                            class="settings__switch"
+                                            type="checkbox"
+                                            role="switch"
+                                            bind:checked={schedule.weekdays[day].dayOff}
+                                            onchange={() => (invalidSchedule = null)}
+                                        />
+                                    </label>
+                                    {#if invalidSchedule?.day === day}
+                                        <p id={`settings-schedule-error-${day}`} class="settings__weekday-error" role="alert">
+                                            {invalidSchedule.field === "start" ? labels.invalidScheduleStart : translations[language].workdaySession.invalidDuration}
+                                        </p>
+                                    {/if}
+                                </fieldset>
+                            {/each}
+                        </details>
                     </section>
                     <section class="settings__group" aria-labelledby="settings-application">
                         <h3 id="settings-application">{labels.application}</h3>
@@ -603,6 +729,72 @@
     .settings__duration {
         width: 7em;
         font-variant-numeric: tabular-nums;
+    }
+
+    .settings__start-time {
+        width: 8.5em;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .settings__schedule {
+        border-top: 1px solid var(--line);
+    }
+
+    .settings__disclosure {
+        padding: 14px 17px;
+        color: var(--accent);
+        cursor: pointer;
+        font-weight: 650;
+    }
+
+    .settings__schedule-hint {
+        margin: 0;
+        padding: 0 17px 13px;
+        color: var(--muted);
+        font-size: 0.8rem;
+    }
+
+    .settings__weekday {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+        align-items: end;
+        gap: 8px 12px;
+        min-width: 0;
+        margin: 10px 17px 14px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 7px 12px 12px;
+    }
+
+    .settings__weekday-name {
+        padding: 0 4px;
+        color: var(--text);
+        font-weight: 600;
+    }
+
+    .settings__weekday-field {
+        display: grid;
+        gap: 5px;
+        min-width: 0;
+        color: var(--muted);
+        font-size: 0.8rem;
+    }
+
+    .settings__weekday-field .settings__control {
+        width: 100%;
+        max-width: none;
+    }
+
+    .settings__weekday-day-off {
+        justify-items: center;
+        padding-bottom: 4px;
+    }
+
+    .settings__weekday-error {
+        grid-column: 1 / -1;
+        margin: 0;
+        color: var(--error);
+        font-size: 0.8rem;
     }
 
     .settings__switch {

@@ -35,7 +35,7 @@ export class SetupInputParser {
      * Returns null when malformed or not greater than zero.
      */
     static parseDurationSeconds(value: string): number | null {
-        const match = /^(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(value.trim());
+        const match = /^(\d{2,}):(\d{2})(?::(\d{2}))?$/.exec(value.trim());
 
         if (!match) {
             return null;
@@ -51,7 +51,7 @@ export class SetupInputParser {
 
         const totalSeconds = hours * 3600 + minutes * 60 + seconds;
 
-        return totalSeconds > 0 ? totalSeconds : null;
+        return Number.isSafeInteger(totalSeconds) && totalSeconds > 0 ? totalSeconds : null;
     }
 
     /**

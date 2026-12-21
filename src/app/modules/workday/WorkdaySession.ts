@@ -1,6 +1,6 @@
 import { BaseState, StateMachine, type State, type StateTransition } from "../../../core/state";
 import { Duration } from "../../../core/time/Duration";
-import type { AppConfig } from "../../config";
+import { WEEKDAYS, type AppConfig } from "../../config";
 import { I18N } from "../../i18n/I18N";
 import { SetupInputParser } from "./SetupInputParser";
 import { Workday } from "./Workday";
@@ -30,6 +30,7 @@ export interface WorkdaySessionRenderState {
     setupStartTime: string;
     setupDuration: string;
     setupError: string;
+    setupDayOff: boolean;
     waitingStartDisplayValue: string;
     waitingCountdownDisplayValue: string;
     waitingTextColor: string;
@@ -168,8 +169,6 @@ class DurationSummaryFormatter {
  */
 class SessionContext {
     workday: Workday | null = null;
-    setupStartTime: string;
-    setupDuration: string;
     setupError = "";
     endOfDayShown = false;
     endOfDayIsEarly = false;
@@ -179,12 +178,9 @@ class SessionContext {
 
     constructor(
         public config: AppConfig,
-        now: Date,
         readonly i18n: I18N,
     ) {
         this.summaryFormatter = new DurationSummaryFormatter();
-        this.setupStartTime = SetupInputParser.formatClockTime(now);
-        this.setupDuration = SetupInputParser.formatDuration(config.state.setup.defaultDurationSeconds);
     }
 
     /**
@@ -207,9 +203,10 @@ class SessionContext {
     baseRender(status: WorkdaySessionStatus): WorkdaySessionRenderState {
         return {
             status,
-            setupStartTime: this.setupStartTime,
-            setupDuration: this.setupDuration,
+            setupStartTime: "",
+            setupDuration: "",
             setupError: this.setupError,
+            setupDayOff: false,
             waitingStartDisplayValue: "",
             waitingCountdownDisplayValue: "",
             waitingTextColor: "",
@@ -448,18 +445,32 @@ abstract class BaseWorkdayState extends BaseState<WorkdaySessionRenderState, Wor
 
 /**
  * Setup screen. Entering setup means any active workday has been abandoned, so
- * entry resets in-memory workday state and reseeds the start-time default.
+ * entry resets in-memory workday state and the view gets today's defaults.
  * Persistence is cleared by the driver before this transition.
  */
 class SetupState extends BaseWorkdayState {
     readonly status = "setup" as const;
 
-    start(now: Date): void {
+    start(): void {
         this.ctx.workday = null;
         this.ctx.endOfDayShown = false;
         this.ctx.endOfDayIsBeforeStart = false;
         this.ctx.setupError = "";
-        this.ctx.setupStartTime = SetupInputParser.formatClockTime(now);
+    }
+
+    render(now: Date): WorkdaySessionRenderState {
+        const setup = this.ctx.config.state.setup;
+        const day = setup.weekdays[WEEKDAYS[(now.getDay() + 6) % 7]];
+        const dayOff = day?.working === false;
+        const startTime = dayOff ? "" : day?.startTime ?? setup.defaultStartTime ?? "";
+        const duration = dayOff ? setup.defaultDurationSeconds : day?.durationSeconds ?? setup.defaultDurationSeconds;
+
+        return {
+            ...super.render(now),
+            setupStartTime: startTime,
+            setupDuration: SetupInputParser.formatDuration(duration),
+            setupDayOff: dayOff,
+        };
     }
 }
 
@@ -595,6 +606,7 @@ export class WorkdaySession
             setupStartTime,
             setupDuration,
             setupError,
+            setupDayOff: false,
             waitingStartDisplayValue: "",
             waitingCountdownDisplayValue: "",
             waitingTextColor: "",
@@ -624,10 +636,9 @@ export class WorkdaySession
     constructor(
         config: AppConfig,
         private readonly persistence: WorkdayPersistence,
-        now = new Date(),
         i18n = new I18N(config.language),
     ) {
-        this.ctx = new SessionContext(config, now, i18n);
+        this.ctx = new SessionContext(config, i18n);
 
         const states: Record<WorkdaySessionStatus, WorkdayState> = {
             setup: new SetupState(this.ctx),
@@ -674,9 +685,6 @@ export class WorkdaySession
      * Validates setup strings, starts a workday, persists it, and enters running state.
      */
     async start(input: WorkdayStartInput, now = new Date()): Promise<WorkdaySessionRenderState> {
-        this.ctx.setupStartTime = input.startTime;
-        this.ctx.setupDuration = input.duration;
-
         const useCurrentTime = input.startTime.trim() === "";
         const startTime = useCurrentTime ? now : SetupInputParser.parseStartTime(input.startTime, now);
         const durationSeconds = SetupInputParser.parseDurationSeconds(input.duration);
@@ -709,10 +717,6 @@ export class WorkdaySession
 
     /** Updates presentation and the setup default without reloading the workday. */
     applyConfig(config: AppConfig, now = new Date()): WorkdaySessionRenderState {
-        const defaultDuration = config.state.setup.defaultDurationSeconds;
-        if (defaultDuration !== this.ctx.config.state.setup.defaultDurationSeconds) {
-            this.ctx.setupDuration = SetupInputParser.formatDuration(defaultDuration);
-        }
         this.ctx.config = config;
         return this.machine.render(now);
     }

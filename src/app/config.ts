@@ -16,7 +16,10 @@ export interface SettingsConfig {
     source: string;
 }
 
-export type SettingsChanges = Record<string, boolean | number | string>;
+export type SettingsChanges = Record<string, boolean | number | string | null>;
+
+export const WEEKDAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"] as const;
+export type Weekday = typeof WEEKDAYS[number];
 
 export interface ThemeConfig {
     backgroundColor: string;
@@ -50,10 +53,18 @@ export interface StateConfig {
 }
 
 export interface SetupStateConfig extends StateThemeConfig {
+    defaultStartTime: string | null;
     defaultDurationSeconds: number;
+    weekdays: Partial<Record<Weekday, WeekdayScheduleConfig>>;
     position: string;
     alwaysOnTop: boolean;
     milkyGlass: boolean;
+}
+
+export interface WeekdayScheduleConfig {
+    startTime: string | null;
+    durationSeconds: number | null;
+    working: boolean | null;
 }
 
 export interface TimerStateConfig extends StateThemeConfig {
@@ -210,7 +221,7 @@ export class ConfigLoader {
             },
         },
         state: {
-            setup: { ...EMPTY_STATE_THEME, defaultDurationSeconds: 28800, position: 'center', alwaysOnTop: true, milkyGlass: true },
+            setup: { ...EMPTY_STATE_THEME, defaultStartTime: null, defaultDurationSeconds: 28800, weekdays: {}, position: 'center', alwaysOnTop: true, milkyGlass: true },
             timer: {
                 ...EMPTY_STATE_THEME,
                 position: 'bottom-left',

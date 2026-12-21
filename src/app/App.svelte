@@ -169,7 +169,7 @@
             i18n.setLanguage(config.language);
             activeTranslations = i18n.translations;
             await Logger.info("startup", "Configuration loaded.");
-            session = new WorkdaySession(config, persistence, new Date(), i18n);
+            session = new WorkdaySession(config, persistence, i18n);
             await Logger.info("workday.restore", "Restoring persisted workday.");
             renderState = await session.restore();
             await Logger.info("workday.restore", "Restore completed.", { status: renderState.status });
@@ -508,6 +508,7 @@
         startTime={renderState.setupStartTime}
         duration={renderState.setupDuration}
         error={renderState.setupError}
+        dayOff={renderState.setupDayOff}
         disabled={!session}
         theme={config ? stateTheme(config.state.setup) : DEFAULT_THEME}
         position={config?.state.setup.position ?? "center"}
@@ -515,6 +516,9 @@
         milkyGlass={config?.state.setup.milkyGlass ?? false}
         translations={activeTranslations.setup}
         onStart={startWorkday}
+        onDateChange={(now) => {
+            if (session) renderState = session.tick(now);
+        }}
         onClose={closeApp}
         onOpenSettings={openSettings}
     />

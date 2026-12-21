@@ -11,6 +11,7 @@
     export let startTime = "";
     export let duration = "";
     export let error = "";
+    export let dayOff = false;
     export let disabled = false;
     export let theme: ThemeConfig = DEFAULT_THEME;
     export let position = "center";
@@ -18,13 +19,14 @@
     export let milkyGlass = false;
     export let translations: AppTranslations["setup"] = appTranslations.en.setup;
     export let onStart: ((input: { startTime: string; duration: string }) => void) | undefined = undefined;
+    export let onDateChange: ((now: Date) => void) | undefined = undefined;
     export let onClose: (() => void) | undefined = undefined;
     export let onOpenSettings: (() => void) | undefined = undefined;
 
     type StartMode = "current" | "custom";
 
-    let mode: StartMode = "current";
-    let draftCustomTime = startTime;
+    let mode: StartMode = startTime ? "custom" : "current";
+    let draftCustomTime = startTime || SetupInputParser.formatClockTime(new Date());
     let draftDuration = duration;
 
     // Props arrive asynchronously (config-derived defaults load after mount), so
@@ -35,11 +37,8 @@
 
     $: if (startTime !== lastStartTime) {
         lastStartTime = startTime;
-        // Only seed a concrete clock time; "" means "current time" and must not
-        // wipe the custom field the user may switch back to.
-        if (startTime !== "") {
-            draftCustomTime = startTime;
-        }
+        mode = startTime ? "custom" : "current";
+        draftCustomTime = startTime || SetupInputParser.formatClockTime(new Date());
     }
 
     $: if (duration !== lastDuration) {
@@ -50,7 +49,12 @@
     // Live clock so the "current time" end preview stays accurate while the window
     // sits open. The authoritative start time is captured on submit, not here.
     let now = new Date();
-    const clock = setInterval(() => (now = new Date()), 1000);
+    const clock = setInterval(() => {
+        const next = new Date();
+        const dateChanged = now.toDateString() !== next.toDateString();
+        now = next;
+        if (dateChanged) onDateChange?.(now);
+    }, 1000);
     onDestroy(() => clearInterval(clock));
 
     $: endPreview = computeEndPreview(mode, draftCustomTime, draftDuration, now);
@@ -130,6 +134,9 @@
         {/if}
 
         <div class="setup__fields">
+            {#if dayOff}
+                <p class="setup__summary">{translations.dayOff}</p>
+            {/if}
             <div class="setup__field">
                 <span class="setup__label-row">
                     <span class="setup__label">{translations.startTimeLabel}</span>
