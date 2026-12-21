@@ -8,6 +8,7 @@
     "build": "node node_modules/vite/bin/vite.js build",
     "preview": "node node_modules/vite/bin/vite.js preview",
     "tauri": "node node_modules/@tauri-apps/cli/tauri.js",
+    "version:bump": "node scripts/bump-version.mjs",
     "docs:typescript": "typedoc",
     "docs:rust": "cargo doc --manifest-path src-tauri/Cargo.toml --no-deps --document-private-items && rm -rf docs/vitepress/public/api/rust && mkdir -p docs/vitepress/public/api/rust && cp -R src-tauri/target/doc/. docs/vitepress/public/api/rust/",
     "docs:api": "npm run docs:typescript && npm run docs:rust",
