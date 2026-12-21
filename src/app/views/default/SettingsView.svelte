@@ -8,6 +8,10 @@
 
     type Section = "general" | "display" | "alerts";
     const sections: Section[] = ["general", "display", "alerts"];
+    const positionSettings = [
+        { key: "state.timer.position", label: "position" },
+        { key: "state.overtime.position", label: "overtimePosition" },
+    ] as const;
 
     function settingsValues(config: AppConfig) {
         const { state, system } = config;
@@ -18,6 +22,7 @@
             "state.timer.show_seconds": state.timer.showSeconds,
             "state.timer.always_on_top": state.timer.alwaysOnTop,
             "state.timer.grass_border.enabled": state.timer.grassBorder.enabled,
+            "state.overtime.position": state.overtime.position,
             "state.overtime.count_up": state.overtime.countUp,
             "state.end_of_day.show_popup": state.endOfDay.showPopup,
             "state.end_of_day.message": state.endOfDay.message,
@@ -262,17 +267,19 @@
                     </div>
                     <section class="settings__group" aria-labelledby="settings-timer">
                         <h3 id="settings-timer">{labels.timer}</h3>
-                        <label class="settings__row">
-                            <span>{labels.position}</span>
-                            <select class="settings__control settings__select" bind:value={draft["state.timer.position"]}>
-                                {#if !Object.keys(labels.positions).includes(draft["state.timer.position"])}
-                                    <option value={draft["state.timer.position"]}>{draft["state.timer.position"]}</option>
-                                {/if}
-                                {#each Object.entries(labels.positions) as [value, label]}
-                                    <option {value}>{label}</option>
-                                {/each}
-                            </select>
-                        </label>
+                        {#each positionSettings as { key, label }}
+                            <label class="settings__row">
+                                <span>{labels[label]}</span>
+                                <select class="settings__control settings__select" bind:value={draft[key]}>
+                                    {#if !Object.keys(labels.positions).includes(draft[key])}
+                                        <option value={draft[key]}>{draft[key]}</option>
+                                    {/if}
+                                    {#each Object.entries(labels.positions) as [value, name]}
+                                        <option {value}>{name}</option>
+                                    {/each}
+                                </select>
+                            </label>
+                        {/each}
                         <label class="settings__row">
                             <span>{labels.seconds}</span>
                             <input class="settings__switch" type="checkbox" role="switch" bind:checked={draft["state.timer.show_seconds"]} />

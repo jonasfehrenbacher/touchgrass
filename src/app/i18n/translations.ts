@@ -58,6 +58,7 @@ const en = {
         timer: "Timer",
         preview: "Timer preview",
         position: "Timer position",
+        overtimePosition: "Overtime timer position",
         positions: {
             "top-left": "Top left", "top-center": "Top center", "top-right": "Top right",
             center: "Center",
@@ -193,6 +194,7 @@ const de: AppTranslations = {
         timer: "Timer",
         preview: "Timer-Vorschau",
         position: "Timerposition",
+        overtimePosition: "Position des Überstunden-Timers",
         positions: {
             "top-left": "Oben links", "top-center": "Oben mittig", "top-right": "Oben rechts",
             center: "Mitte",
