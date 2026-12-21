@@ -132,17 +132,18 @@ jobs:
           merge-multiple: true
           path: release-packages
 
-      - name: Attach packages and publish
+      - name: Upload, verify, and publish release assets
+        working-directory: release-packages
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
           tag="$GITHUB_REF_NAME"
           packages=(
-            "release-packages/touchgrass_${tag}_x64-setup.exe"
-            "release-packages/touchgrass_${tag}_amd64.AppImage"
-            "release-packages/touchgrass_${tag}_amd64.deb"
-            "release-packages/touchgrass-${tag}-1.x86_64.rpm"
+            "touchgrass_${tag}_x64-setup.exe"
+            "touchgrass_${tag}_amd64.AppImage"
+            "touchgrass_${tag}_amd64.deb"
+            "touchgrass-${tag}-1.x86_64.rpm"
           )
           for package in "${packages[@]}"; do
             if [[ ! -s "$package" ]]; then
@@ -151,26 +152,43 @@ jobs:
             fi
           done
 
-          if release=$(gh release view "$tag" --json isDraft,assets 2>&1); then
+          if release=$(gh release view "$tag" --json isDraft,databaseId 2>&1); then
             is_draft=$(jq -r '.isDraft' <<< "$release")
-            if [[ "$is_draft" == false ]]; then
-              uploaded=$(jq -r '.assets[].name' <<< "$release")
-              for package in "${packages[@]}"; do
-                if ! grep -Fxq "${package##*/}" <<< "$uploaded"; then
-                  echo "Release $tag is already public and is missing ${package##*/}." >&2
-                  exit 1
-                fi
-              done
-              echo "Release $tag is already published with all packages."
-              exit 0
-            fi
           elif [[ "$release" == 'release not found' ]]; then
             gh release create "$tag" --draft --verify-tag --generate-notes
+            release=$(gh release view "$tag" --json databaseId)
+            is_draft=true
           else
             echo "$release" >&2
             exit 1
           fi
 
-          # A failed upload leaves the release as a draft for the next attempt.
-          gh release upload "$tag" "${packages[@]}" --clobber
-          gh release edit "$tag" --draft=false
+          if [[ "$is_draft" == true ]]; then
+            sha256sum -- "${packages[@]}" > SHA256SUMS
+            gh release upload "$tag" "${packages[@]}" SHA256SUMS --clobber
+          else
+            # A rerun verifies the public assets against the published manifest.
+            gh release download "$tag" --pattern SHA256SUMS --clobber
+          fi
+
+          release_id=$(jq -er '.databaseId' <<< "$release")
+          uploaded=$(gh api --paginate --slurp "repos/$GH_REPO/releases/$release_id/assets")
+          for asset in "${packages[@]}" SHA256SUMS; do
+            digest=$(jq -r --arg name "$asset" \
+              '.[][] | select(.name == $name and .state == "uploaded") | .digest // empty' \
+              <<< "$uploaded")
+            if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+              echo "Missing uploaded SHA-256 digest for $asset." >&2
+              exit 1
+            fi
+            printf '%s  %s\n' "${digest#sha256:}" "$asset"
+          done > uploaded-SHA256SUMS
+
+          {
+            cat SHA256SUMS
+            sha256sum -- SHA256SUMS
+          } | diff -u --label 'Expected SHA-256 checksums' --label 'Uploaded SHA-256 checksums' - uploaded-SHA256SUMS
+
+          if [[ "$is_draft" == true ]]; then
+            gh release edit "$tag" --draft=false
+          fi

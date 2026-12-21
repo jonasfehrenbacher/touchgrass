@@ -37,6 +37,13 @@ Choose a package under **Assets** on the [latest release](https://github.com/jon
 
 For the AppImage, make the downloaded file executable before opening it.
 
+### Verify your download
+
+Download `SHA256SUMS` from the same release as your package and put both files in the same folder. Run the command for your system from that folder.
+
+- **Linux** — Run `sha256sum --check --ignore-missing SHA256SUMS` and confirm your package is listed as `OK`.
+- **Windows** — Run `Get-FileHash -Algorithm SHA256 -LiteralPath 'your-installer.exe'` in PowerShell, replacing `your-installer.exe` with the downloaded filename. Compare the hash with the line for that filename in `SHA256SUMS`. The letters can differ in case.
+
 ## Make it yours
 
 Use the gear icon on the setup screen to set your default workday length, theme, timer display, grass border, and end-of-day alerts. Saved changes take effect immediately and are stored in `touchgrass.toml`. For custom palettes, timer color tiers, and other advanced options, select **Open TOML file** and restart touchgrass after editing the file.

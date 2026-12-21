@@ -24,7 +24,7 @@ git tag 1.4.2
 git push origin 1.4.2
 ```
 
-The **Release packages** workflow checks the tag against the version files and builds the Windows installer and Linux packages. It attaches all four packages to a draft for that tag and publishes the release after the uploads succeed. If a build or upload fails, check the job log in **Actions** and rerun the failed jobs after resolving the cause. The workflow reuses an existing draft for the tag.
+The **Release packages** workflow checks the tag against the version files and builds the Windows installer and Linux packages. It uploads all four packages and a `SHA256SUMS` manifest to a draft for that tag. It verifies GitHub's SHA-256 digest for each upload before publishing. If a build, upload, or checksum verification fails, check the job log in **Actions** and rerun the failed jobs after resolving the cause. The workflow reuses an existing draft for the tag.
 
 ## Build Release Artifacts Locally
 
