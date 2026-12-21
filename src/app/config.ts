@@ -309,6 +309,14 @@ export class ConfigLoader {
         return invoke('save_settings', { source, changes });
     }
 
+    static pickSoundFile(title: string, filter: string): Promise<string | null> {
+        if (!this.isTauriAvailable()) {
+            return Promise.reject(new Error('Choosing a sound file requires the desktop app.'));
+        }
+
+        return invoke('pick_sound_file', { title, filter });
+    }
+
     /**
      * Returns whether the Tauri runtime (and therefore the `invoke` IPC bridge) is present.
      */

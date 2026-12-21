@@ -10,7 +10,7 @@ import {
     requestPermission,
     sendNotification,
 } from '@tauri-apps/plugin-notification';
-import { convertFileSrc } from '@tauri-apps/api/core';
+import { invoke } from '@tauri-apps/api/core';
 import type { AppConfig } from '../config';
 import { Logger } from '../Logger';
 
@@ -59,12 +59,9 @@ export class EndOfDayEffects {
     }
 
     private static async playSound(volume: number, filePath: string | null): Promise<void> {
-        if (filePath) {
+        if (filePath && EndOfDayEffects.isTauriAvailable()) {
             try {
-                const url = convertFileSrc(filePath);
-                const audio = new Audio(url);
-                audio.volume = Math.min(1, Math.max(0, volume));
-                await audio.play();
+                await EndOfDayEffects.playConfiguredSound(volume);
                 return;
             } catch (error) {
                 await Logger.warn('end_of_day.sound', 'Custom sound file failed, falling back to chime.', error);
@@ -74,17 +71,36 @@ export class EndOfDayEffects {
         EndOfDayEffects.playChime(volume);
     }
 
+    private static async playConfiguredSound(volume: number): Promise<void> {
+        const data = await invoke<ArrayBuffer | number[]>('read_configured_sound');
+        const context = EndOfDayEffects.createAudioContext();
+        if (!context) return;
+
+        try {
+            const source = context.createBufferSource();
+            source.buffer = await context.decodeAudioData(Array.isArray(data) ? Uint8Array.from(data).buffer : data);
+            const gain = context.createGain();
+            gain.gain.value = Math.min(1, Math.max(0, volume));
+            source.connect(gain).connect(context.destination);
+            source.onended = () => void context.close();
+            source.start();
+        } catch (error) {
+            void context.close();
+            throw error;
+        }
+    }
+
+    private static createAudioContext(): AudioContext | undefined {
+        const AudioContextClass =
+            window.AudioContext ??
+            (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+        return AudioContextClass ? new AudioContextClass() : undefined;
+    }
+
     private static playChime(volume: number): void {
         try {
-            const AudioContextClass =
-                window.AudioContext ??
-                (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-
-            if (!AudioContextClass) {
-                return;
-            }
-
-            const context = new AudioContextClass();
+            const context = EndOfDayEffects.createAudioContext();
+            if (!context) return;
             const oscillator = context.createOscillator();
             const gain = context.createGain();
 

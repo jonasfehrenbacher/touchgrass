@@ -30,6 +30,7 @@
             "system.display.mirror_timer_on_all_monitors": system.display.mirrorTimerOnAllMonitors,
             "system.end_of_day.notification": system.endOfDay.notification,
             "system.end_of_day.sound": system.endOfDay.sound,
+            "system.end_of_day.sound_file": system.endOfDay.soundFile ?? "",
             "system.end_of_day.sound_volume": system.endOfDay.soundVolume,
         };
     }
@@ -44,6 +45,8 @@
     let content: HTMLElement;
     let durationInput: HTMLInputElement;
     let busy = false;
+    let choosingSoundFile = false;
+    let soundFileError = "";
     let saved = false;
     let error = "";
     let details = "";
@@ -55,6 +58,8 @@
     ) as SettingsChanges;
     $: dirty = duration !== originalDuration || Object.keys(changedValues).length > 0;
     $: themeNames = Object.keys(loaded?.config.themes ?? {}).sort();
+    $: soundFile = draft?.["system.end_of_day.sound_file"] ?? "";
+    $: soundFileName = soundFile.split(/[\\/]/).pop() || soundFile;
     $: settingsTheme = loaded ? resolveStateTheme(loaded.config, loaded.config.state.setup) : DEFAULT_THEME;
     $: themeName = loaded?.config.state.setup.theme ?? loaded?.config.theme;
     $: previewTheme = loaded && draft
@@ -71,6 +76,7 @@
         draft = { ...original };
         originalDuration = SetupInputParser.formatDuration(settings.config.state.setup.defaultDurationSeconds);
         duration = originalDuration;
+        soundFileError = "";
     }
 
     async function load(): Promise<void> {
@@ -130,6 +136,23 @@
         } catch (reason) {
             error = translations[language].app.configOpenErrorTitle;
             details = String(reason);
+        }
+    }
+
+    async function chooseSoundFile(): Promise<void> {
+        if (!draft || choosingSoundFile) return;
+
+        choosingSoundFile = true;
+        soundFileError = "";
+        try {
+            const file = await ConfigLoader.pickSoundFile(labels.chooseSoundFile, labels.audioFiles);
+            if (file !== null) {
+                draft["system.end_of_day.sound_file"] = file;
+            }
+        } catch (reason) {
+            soundFileError = String(reason);
+        } finally {
+            choosingSoundFile = false;
         }
     }
 
@@ -325,6 +348,34 @@
                             <span>{labels.sound}</span>
                             <input class="settings__switch" type="checkbox" role="switch" bind:checked={draft["system.end_of_day.sound"]} />
                         </label>
+                        <div class="settings__row">
+                            <span>
+                                {labels.soundFile}
+                                <small title={soundFile || undefined}>{soundFileName || labels.builtInChime}</small>
+                                {#if soundFileError}
+                                    <span class="settings__sound-error" role="alert">{labels.soundFileError} {soundFileError}</span>
+                                {/if}
+                            </span>
+                            <div class="settings__sound-actions">
+                                <button
+                                    class="settings__button"
+                                    type="button"
+                                    disabled={choosingSoundFile || !draft["system.end_of_day.sound"]}
+                                    onclick={chooseSoundFile}
+                                >{labels.chooseSoundFile}</button>
+                                {#if soundFile}
+                                    <button
+                                        class="settings__button"
+                                        type="button"
+                                        disabled={choosingSoundFile || !draft["system.end_of_day.sound"]}
+                                        onclick={() => {
+                                            draft!["system.end_of_day.sound_file"] = "";
+                                            soundFileError = "";
+                                        }}
+                                    >{labels.resetSoundFile}</button>
+                                {/if}
+                            </div>
+                        </div>
                         <label class="settings__row">
                             <span>{labels.volume}</span>
                             <span class="settings__volume">
@@ -611,6 +662,20 @@
     .settings__volume output {
         min-width: 3.2em;
         text-align: end;
+    }
+
+    .settings__sound-actions {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        gap: 8px;
+        max-width: 70%;
+    }
+
+    .settings__sound-error {
+        display: block;
+        color: var(--error);
+        font-size: 0.8rem;
     }
 
     .settings__error {

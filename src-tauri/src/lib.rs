@@ -7,16 +7,32 @@ mod config;
 mod logger;
 
 use logger::Logger;
-use std::collections::BTreeMap;
-use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+use std::{collections::BTreeMap, fs, path::Path, sync::Mutex};
+use tauri::{
+    ipc::Response, AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindow,
+    WebviewWindowBuilder,
+};
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
+use tauri_plugin_dialog::DialogExt;
 
 const SETTINGS_WINDOW_LABEL: &str = "settings";
 
+/// Keeps file access tied to the configuration currently applied by the app.
+#[derive(Default)]
+struct ConfiguredSound(Mutex<Option<String>>);
+
+impl ConfiguredSound {
+    fn apply(&self, config: &config::AppConfig) {
+        *self.0.lock().unwrap() = config.system.end_of_day.sound_file.clone();
+    }
+}
+
 /// Loads the runtime application configuration for the frontend.
 #[tauri::command]
-fn get_config() -> Result<config::AppConfig, String> {
-    config::ConfigLoader::load()
+fn get_config(sound: State<'_, ConfiguredSound>) -> Result<config::AppConfig, String> {
+    let config = config::ConfigLoader::load()?;
+    sound.apply(&config);
+    Ok(config)
 }
 
 #[tauri::command]
@@ -49,9 +65,39 @@ fn get_settings() -> Result<config::SettingsConfig, String> {
 }
 
 #[tauri::command]
+async fn pick_sound_file(
+    window: WebviewWindow,
+    title: String,
+    filter: String,
+) -> Result<Option<String>, String> {
+    if window.label() != SETTINGS_WINDOW_LABEL {
+        return Err("The sound picker is only available from the settings window.".into());
+    }
+
+    let file = window
+        .app_handle()
+        .dialog()
+        .file()
+        .set_parent(&window)
+        .set_title(title)
+        .add_filter(filter, &["wav", "mp3", "ogg", "m4a", "aac", "flac", "opus"])
+        .blocking_pick_file();
+
+    file.map(|file| {
+        file.into_path()
+            .map_err(|error| error.to_string())?
+            .into_os_string()
+            .into_string()
+            .map_err(|_| "The sound file path must be valid Unicode.".into())
+    })
+    .transpose()
+}
+
+#[tauri::command]
 fn save_settings(
     app: AppHandle,
     window: WebviewWindow,
+    sound: State<'_, ConfiguredSound>,
     source: String,
     changes: BTreeMap<String, config::SettingValue>,
 ) -> Result<config::SettingsConfig, String> {
@@ -61,6 +107,7 @@ fn save_settings(
 
     let update_autostart = changes.contains_key("system.autostart.enabled");
     let settings = config::ConfigLoader::save_settings(&source, changes)?;
+    sound.apply(&settings.config);
     if update_autostart {
         DesktopIntegration::apply_autostart(&app, settings.config.system.autostart.enabled);
     }
@@ -74,6 +121,32 @@ fn save_settings(
         );
     }
     Ok(settings)
+}
+
+#[tauri::command]
+async fn read_configured_sound(
+    window: WebviewWindow,
+    sound: State<'_, ConfiguredSound>,
+) -> Result<Response, String> {
+    if window.label() != "main" {
+        return Err("The configured sound is only available to the main window.".into());
+    }
+
+    let path = sound
+        .0
+        .lock()
+        .unwrap()
+        .clone()
+        .filter(|path| !path.is_empty())
+        .ok_or("No custom end-of-day sound is configured.")?;
+    let path = Path::new(&path);
+    if !path.is_file() {
+        return Err("The configured sound file is unavailable.".into());
+    }
+
+    fs::read(path)
+        .map(Response::new)
+        .map_err(|error| format!("Failed to read the configured sound file: {error}"))
 }
 
 /// Opens the user `touchgrass.toml` with the operating system's default handler.
@@ -255,10 +328,12 @@ fn make_grass_window_click_through(app: AppHandle, label: String) -> Result<(), 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .manage(ConfiguredSound::default())
         .plugin(tauri_plugin_autostart::init(
             MacosLauncher::LaunchAgent,
             None,
         ))
+        .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_store::Builder::new().build())
         .setup(|app| {
@@ -316,7 +391,9 @@ pub fn run() {
             get_config,
             open_settings,
             get_settings,
+            pick_sound_file,
             save_settings,
+            read_configured_sound,
             open_config_file,
             open_log_file,
             log_message,
