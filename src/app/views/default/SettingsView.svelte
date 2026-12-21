@@ -183,6 +183,14 @@
         return false;
     }
 
+    function resetWeekday(day: Weekday): void {
+        if (!schedule) return;
+
+        schedule.weekdays[day] = { startTime: "", duration: "", dayOff: false };
+        if (invalidSchedule?.day === day) invalidSchedule = null;
+        requestAnimationFrame(() => document.getElementById(`settings-start-${day}`)?.focus());
+    }
+
     function selectSection(next: Section): void {
         section = next;
         content?.scrollTo(0, 0);
@@ -331,54 +339,67 @@
                         <details class="settings__schedule" bind:open={showWeekdays}>
                             <summary class="settings__disclosure">{labels.weekdayOverrides}</summary>
                             <p class="settings__schedule-hint" id="settings-weekday-hint">{labels.weekdayOverrideHint}</p>
-                            {#each WEEKDAYS as day}
-                                <fieldset class="settings__weekday">
-                                    <legend class="settings__weekday-name">{labels.weekdays[day]}</legend>
-                                    <label class="settings__weekday-field">
-                                        <span>{labels.weekdayStartTime}</span>
+                            <div class="settings__weekdays">
+                                <div class="settings__weekday settings__weekday--header">
+                                    <span>{labels.weekday}</span>
+                                    <span id="settings-weekday-start-label">{labels.weekdayStartTime}</span>
+                                    <span id="settings-weekday-duration-label">{labels.weekdayDuration}</span>
+                                    <span class="settings__weekday-day-off" id="settings-weekday-off-label">{labels.dayOff}</span>
+                                </div>
+                                {#each WEEKDAYS as day}
+                                    {@const entry = schedule.weekdays[day]}
+                                    <div class="settings__weekday" role="group" aria-labelledby={`settings-weekday-${day}`}>
+                                        <span id={`settings-weekday-${day}`}>{labels.weekdays[day]}</span>
+                                        {#if entry.dayOff}
+                                            <span class="settings__weekday-off-status">{labels.dayOff}</span>
+                                        {:else}
+                                            <input
+                                                id={`settings-start-${day}`}
+                                                class="settings__control settings__weekday-input"
+                                                type="text"
+                                                placeholder={schedule.startTime.trim() || translations[language].setup.currentTimeOption}
+                                                bind:value={schedule.weekdays[day].startTime}
+                                                aria-labelledby={`settings-weekday-${day} settings-weekday-start-label`}
+                                                aria-describedby={invalidSchedule?.day === day && invalidSchedule.field === "start" ? `settings-schedule-error-${day}` : "settings-weekday-hint"}
+                                                aria-invalid={invalidSchedule?.day === day && invalidSchedule.field === "start"}
+                                                oninput={() => (invalidSchedule = null)}
+                                            />
+                                            <input
+                                                id={`settings-duration-${day}`}
+                                                class="settings__control settings__weekday-input"
+                                                type="text"
+                                                placeholder={schedule.duration.trim()}
+                                                bind:value={schedule.weekdays[day].duration}
+                                                aria-labelledby={`settings-weekday-${day} settings-weekday-duration-label`}
+                                                aria-describedby={invalidSchedule?.day === day && invalidSchedule.field === "duration" ? `settings-schedule-error-${day}` : "settings-weekday-hint"}
+                                                aria-invalid={invalidSchedule?.day === day && invalidSchedule.field === "duration"}
+                                                oninput={() => (invalidSchedule = null)}
+                                            />
+                                        {/if}
                                         <input
-                                            id={`settings-start-${day}`}
-                                            class="settings__control"
-                                            type="text"
-                                            placeholder={labels.useDefault}
-                                            bind:value={schedule.weekdays[day].startTime}
-                                            disabled={schedule.weekdays[day].dayOff}
-                                            aria-describedby={invalidSchedule?.day === day && invalidSchedule.field === "start" ? `settings-schedule-error-${day}` : "settings-weekday-hint"}
-                                            aria-invalid={invalidSchedule?.day === day && invalidSchedule.field === "start"}
-                                            oninput={() => (invalidSchedule = null)}
-                                        />
-                                    </label>
-                                    <label class="settings__weekday-field">
-                                        <span>{labels.weekdayDuration}</span>
-                                        <input
-                                            id={`settings-duration-${day}`}
-                                            class="settings__control"
-                                            type="text"
-                                            placeholder={labels.useDefault}
-                                            bind:value={schedule.weekdays[day].duration}
-                                            disabled={schedule.weekdays[day].dayOff}
-                                            aria-describedby={invalidSchedule?.day === day && invalidSchedule.field === "duration" ? `settings-schedule-error-${day}` : "settings-weekday-hint"}
-                                            aria-invalid={invalidSchedule?.day === day && invalidSchedule.field === "duration"}
-                                            oninput={() => (invalidSchedule = null)}
-                                        />
-                                    </label>
-                                    <label class="settings__weekday-field settings__weekday-day-off">
-                                        <span>{labels.dayOff}</span>
-                                        <input
-                                            class="settings__switch"
+                                            class="settings__switch settings__weekday-day-off"
                                             type="checkbox"
                                             role="switch"
                                             bind:checked={schedule.weekdays[day].dayOff}
+                                            aria-labelledby={`settings-weekday-${day} settings-weekday-off-label`}
                                             onchange={() => (invalidSchedule = null)}
                                         />
-                                    </label>
-                                    {#if invalidSchedule?.day === day}
-                                        <p id={`settings-schedule-error-${day}`} class="settings__weekday-error" role="alert">
-                                            {invalidSchedule.field === "start" ? labels.invalidScheduleStart : translations[language].workdaySession.invalidDuration}
-                                        </p>
-                                    {/if}
-                                </fieldset>
-                            {/each}
+                                        {#if entry.startTime || entry.duration || entry.dayOff}
+                                            <button
+                                                class="settings__weekday-reset"
+                                                type="button"
+                                                aria-label={`${labels.useSharedDefaults} (${labels.weekdays[day]})`}
+                                                onclick={() => resetWeekday(day)}
+                                            >{labels.useSharedDefaults}</button>
+                                        {/if}
+                                        {#if invalidSchedule?.day === day}
+                                            <p id={`settings-schedule-error-${day}`} class="settings__weekday-error" role="alert">
+                                                {invalidSchedule.field === "start" ? labels.invalidScheduleStart : translations[language].workdaySession.invalidDuration}
+                                            </p>
+                                        {/if}
+                                    </div>
+                                {/each}
+                            </div>
                         </details>
                     </section>
                     <section class="settings__group" aria-labelledby="settings-application">
@@ -754,40 +775,73 @@
         font-size: 0.8rem;
     }
 
+    .settings__weekdays {
+        margin: 0 17px 15px;
+        border: 1px solid var(--line);
+        border-radius: 9px;
+    }
+
     .settings__weekday {
         display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
-        align-items: end;
-        gap: 8px 12px;
-        min-width: 0;
-        margin: 10px 17px 14px;
-        border: 1px solid var(--line);
-        border-radius: 8px;
-        padding: 7px 12px 12px;
-    }
-
-    .settings__weekday-name {
-        padding: 0 4px;
-        color: var(--text);
-        font-weight: 600;
-    }
-
-    .settings__weekday-field {
-        display: grid;
-        gap: 5px;
-        min-width: 0;
-        color: var(--muted);
+        grid-template-columns: minmax(68px, 1fr) minmax(89px, 1fr) minmax(58px, 0.75fr) 56px 9rem;
+        align-items: center;
+        gap: 5px 8px;
+        padding: 6px 9px;
         font-size: 0.8rem;
     }
 
-    .settings__weekday-field .settings__control {
+    .settings__weekday + .settings__weekday {
+        border-top: 1px solid var(--line);
+    }
+
+    .settings__weekday--header,
+    .settings__weekday-off-status,
+    .settings__weekday-input::placeholder {
+        color: var(--muted);
+    }
+
+    .settings__weekday--header {
+        font-size: 0.73rem;
+        font-weight: 650;
+    }
+
+    .settings__weekday-input {
         width: 100%;
         max-width: none;
+        padding: 5px 7px;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .settings__weekday-off-status {
+        grid-column: 2 / span 2;
     }
 
     .settings__weekday-day-off {
-        justify-items: center;
-        padding-bottom: 4px;
+        justify-self: center;
+    }
+
+    .settings__weekday-reset {
+        justify-self: end;
+        border: 0;
+        border-radius: 4px;
+        padding: 4px 2px;
+        background: transparent;
+        color: var(--accent);
+        font-size: 0.73rem;
+    }
+
+    .settings__weekday-reset:hover {
+        text-decoration: underline;
+    }
+
+    @media (max-width: 780px) {
+        .settings__weekday {
+            grid-template-columns: minmax(68px, 1fr) minmax(89px, 1fr) minmax(58px, 0.75fr) 56px;
+        }
+
+        .settings__weekday-reset {
+            grid-column: 2 / -1;
+        }
     }
 
     .settings__weekday-error {
