@@ -34,7 +34,18 @@ The release build should produce artifacts with the new version in the filename:
 - `touchgrass-1.1.0-1.x86_64.rpm`
 - `touchgrass_1.1.0_amd64.deb`
 
-## Build Release Artifacts
+## Publish a Release
+
+After committing the version bump, create and push a tag using the same version, such as `1.1.0`.
+
+```bash
+git tag 1.1.0
+git push origin 1.1.0
+```
+
+The **Release packages** workflow checks the tag against the version files and builds the Windows installer and Linux packages. It attaches all four packages to a draft for that tag and publishes the release after the uploads succeed. If a build or upload fails, check the job log in **Actions** and rerun the failed jobs after resolving the cause. The workflow reuses an existing draft for the tag.
+
+## Build Release Artifacts Locally
 
 Build the Linux desktop packages:
 

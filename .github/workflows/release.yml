@@ -1,0 +1,176 @@
+name: Release packages
+
+on:
+  push:
+    tags:
+      - '[0-9]+.[0-9]+.[0-9]+'
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build ${{ matrix.platform }} packages
+    if: ${{ !github.event.deleted }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux
+            runner: ubuntu-24.04
+          - platform: windows
+            runner: windows-2022
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check release version
+        run: |
+          python_command=python3
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            python_command=python
+          fi
+          "$python_command" - <<'PY'
+          import json
+          import os
+          import tomllib
+          from pathlib import Path
+
+          tag = os.environ['GITHUB_REF_NAME']
+          package = json.loads(Path('package.json').read_text(encoding='utf-8'))
+          npm_lock = json.loads(Path('package-lock.json').read_text(encoding='utf-8'))
+          cargo = tomllib.loads(Path('src-tauri/Cargo.toml').read_text(encoding='utf-8'))
+          cargo_lock = tomllib.loads(Path('src-tauri/Cargo.lock').read_text(encoding='utf-8'))
+          tauri = json.loads(Path('src-tauri/tauri.conf.json').read_text(encoding='utf-8'))
+          versions = {
+              'package.json': package['version'],
+              'package-lock.json': npm_lock['version'],
+              'package-lock.json (root package)': npm_lock['packages']['']['version'],
+              'src-tauri/Cargo.toml': cargo['package']['version'],
+              'src-tauri/Cargo.lock': next(p['version'] for p in cargo_lock['package'] if p['name'] == 'touchgrass'),
+              'src-tauri/tauri.conf.json': tauri['version'],
+          }
+          mismatches = [f'{file}: {version}' for file, version in versions.items() if version != tag]
+          if mismatches:
+              raise SystemExit(f'Expected version {tag} in all release metadata. Found:\n' + '\n'.join(mismatches))
+          PY
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Set up Rust
+        run: |
+          rustup update stable --no-self-update
+          rustup default stable
+
+      - name: Install Linux packaging dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libxdo-dev libssl-dev \
+            libayatana-appindicator3-dev librsvg2-dev patchelf xdg-utils
+
+      - name: Fetch AppImage runtime
+        if: runner.os == 'Linux'
+        run: |
+          runtime="$RUNNER_TEMP/appimage-runtime-x86_64"
+          curl --fail --silent --show-error --location --retry 2 --max-time 60 \
+            https://github.com/AppImage/type2-runtime/releases/download/continuous/runtime-x86_64 \
+            --output "$runtime"
+          printf 'APPIMAGE_EXTRACT_AND_RUN=1\nLDAI_RUNTIME_FILE=%s\n' "$runtime" >> "$GITHUB_ENV"
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Build desktop packages
+        run: npm run tauri -- build --ci -- --locked
+
+      - name: Collect packages
+        run: |
+          version="$GITHUB_REF_NAME"
+          bundle=src-tauri/target/release/bundle
+          mkdir release-packages
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            cp "$bundle/nsis/touchgrass_${version}_x64-setup.exe" release-packages/
+          else
+            cp "$bundle/appimage/touchgrass_${version}_amd64.AppImage" \
+              "$bundle/deb/touchgrass_${version}_amd64.deb" \
+              "$bundle/rpm/touchgrass-${version}-1.x86_64.rpm" release-packages/
+          fi
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-packages-${{ matrix.platform }}
+          path: release-packages/
+          if-no-files-found: error
+          overwrite: true
+
+  publish:
+    name: Publish GitHub release
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: release-packages-*
+          merge-multiple: true
+          path: release-packages
+
+      - name: Attach packages and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          tag="$GITHUB_REF_NAME"
+          packages=(
+            "release-packages/touchgrass_${tag}_x64-setup.exe"
+            "release-packages/touchgrass_${tag}_amd64.AppImage"
+            "release-packages/touchgrass_${tag}_amd64.deb"
+            "release-packages/touchgrass-${tag}-1.x86_64.rpm"
+          )
+          for package in "${packages[@]}"; do
+            if [[ ! -s "$package" ]]; then
+              echo "Missing release package: $package" >&2
+              exit 1
+            fi
+          done
+
+          if release=$(gh release view "$tag" --json isDraft,assets 2>&1); then
+            is_draft=$(jq -r '.isDraft' <<< "$release")
+            if [[ "$is_draft" == false ]]; then
+              uploaded=$(jq -r '.assets[].name' <<< "$release")
+              for package in "${packages[@]}"; do
+                if ! grep -Fxq "${package##*/}" <<< "$uploaded"; then
+                  echo "Release $tag is already public and is missing ${package##*/}." >&2
+                  exit 1
+                fi
+              done
+              echo "Release $tag is already published with all packages."
+              exit 0
+            fi
+          elif [[ "$release" == 'release not found' ]]; then
+            gh release create "$tag" --draft --verify-tag --generate-notes
+          else
+            echo "$release" >&2
+            exit 1
+          fi
+
+          # A failed upload leaves the release as a draft for the next attempt.
+          gh release upload "$tag" "${packages[@]}" --clobber
+          gh release edit "$tag" --draft=false
