@@ -35,6 +35,7 @@
     export let onPostponeUpdate: (() => void) | undefined = undefined;
 
     type StartMode = "current" | "custom";
+    type ValidationReason = keyof AppTranslations["setup"]["validation"];
     const durationUnits = ["hours", "minutes", "seconds"] as const;
     const clockFormatter = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
 
@@ -42,6 +43,7 @@
     let draftCustomTime = startTime || SetupInputParser.formatClockTime(new Date());
     let draftDuration = durationFields(duration);
     let guideToggle: HTMLButtonElement;
+    let validation: { field: string; reason: ValidationReason } | null = null;
 
     // Props arrive asynchronously (config-derived defaults load after mount), so
     // re-seed the drafts whenever an incoming value changes. Tracking the last
@@ -79,6 +81,8 @@
     $: finishDate = startPreview ? formatFinishDate(startPreview, translations.dateLocale) : "";
     $: scheduledTime = startPreview?.status === "waitingForStart" ? clockFormatter.format(startPreview.startTime) : "";
     $: startsInOvertime = startPreview?.status === "overtime";
+    $: startError = validation?.field === "startTime" ? translations.validation[validation.reason] : "";
+    $: durationError = validation && validation.field !== "startTime" ? translations.validation[validation.reason] : "";
 
     function durationFields(value: string): Record<(typeof durationUnits)[number], number | undefined> {
         const [hours, minutes, seconds] = value ? value.split(":").map(Number) : [];
@@ -95,15 +99,60 @@
             : "";
     }
 
+    async function showValidation(input: HTMLInputElement, reason: ValidationReason): Promise<void> {
+        validation = { field: input.name, reason };
+        await tick();
+        input.focus();
+    }
+
+    function submitSetup(event: SubmitEvent): void {
+        event.preventDefault();
+        if (disabled) return;
+
+        const form = event.currentTarget as HTMLFormElement;
+        const invalidInput = form.querySelector<HTMLInputElement>("input:invalid");
+        if (invalidInput) {
+            const reason = invalidInput.name === "startTime" ? "startTime"
+                : invalidInput.name === "hours" ? "hours" : "minutesOrSeconds";
+            void showValidation(invalidInput, reason);
+            return;
+        }
+
+        if (!previewStart(startInput, new Date())) {
+            const hours = form.elements.namedItem("hours") as HTMLInputElement;
+            const emptyDuration = durationUnits.every((unit) => !draftDuration[unit]);
+            void showValidation(hours, emptyDuration ? "positiveDuration" : "duration");
+            return;
+        }
+
+        validation = null;
+        onStart?.(startInput);
+    }
+
+    function clearStartError(): void {
+        if (validation?.field === "startTime") validation = null;
+    }
+
+    function clearDurationError(unit: (typeof durationUnits)[number]): void {
+        if (validation?.field === unit || validation?.reason === "positiveDuration" || validation?.reason === "duration") {
+            validation = null;
+        }
+    }
+
     async function toggleWalkthrough(): Promise<void> {
+        const focusedId = document.activeElement?.id;
         await onToggleWalkthrough?.();
         await tick();
-        guideToggle?.focus();
+        const previousFocus = focusedId ? document.getElementById(focusedId) : null;
+        (previousFocus ?? guideToggle)?.focus();
     }
 </script>
 
 <svelte:window onkeydown={(event) => {
-    if (event.key === "Escape" && showWalkthrough && !disabled) void toggleWalkthrough();
+    const editingTime = event.target instanceof HTMLInputElement && event.target.type === "time";
+    if (event.key === "Escape" && !event.defaultPrevented && !editingTime && showWalkthrough && !disabled) {
+        void toggleWalkthrough();
+    }
 }} />
 
 <main class="setup" data-tauri-drag-region="deep">
@@ -111,7 +160,7 @@
         <h1 id="setup-title" class="setup__title">{translations.title}</h1>
 
         {#if error}
-            <p class="setup__error">{error}</p>
+            <p class="setup__error" role="alert">{error}</p>
         {/if}
 
         {#if updateVersion}
@@ -162,40 +211,50 @@
                     {/if}
                 </span>
                 <div class="setup__segment" role="radiogroup" aria-labelledby="setup-start-time-label">
-                    <button
-                        type="button"
-                        class="setup__segment-option"
-                        class:setup__segment-option--active={mode === "current"}
-                        role="radio"
-                        aria-checked={mode === "current"}
-                        disabled={disabled}
-                        onclick={() => (mode = "current")}
-                    >
-                        {translations.currentTimeOption}
-                    </button>
-                    <button
-                        type="button"
-                        class="setup__segment-option"
-                        class:setup__segment-option--active={mode === "custom"}
-                        role="radio"
-                        aria-checked={mode === "custom"}
-                        disabled={disabled}
-                        onclick={() => (mode = "custom")}
-                    >
-                        {translations.chooseStartTime}
-                    </button>
+                    <label class="setup__segment-option">
+                        <input
+                            id="setup-start-current"
+                            class="setup__segment-radio"
+                            type="radio"
+                            name="start-mode"
+                            value="current"
+                            bind:group={mode}
+                            {disabled}
+                            onchange={clearStartError}
+                        />
+                        <span class="setup__segment-label">{translations.currentTimeOption}</span>
+                    </label>
+                    <label class="setup__segment-option">
+                        <input
+                            id="setup-start-custom"
+                            class="setup__segment-radio"
+                            type="radio"
+                            name="start-mode"
+                            value="custom"
+                            bind:group={mode}
+                            {disabled}
+                            onchange={clearStartError}
+                        />
+                        <span class="setup__segment-label">{translations.chooseStartTime}</span>
+                    </label>
                 </div>
                 {#if mode === "custom"}
                     <input
                         id="setup-chosen-start-time"
                         class="setup__input"
                         type="time"
+                        name="startTime"
                         bind:value={draftCustomTime}
                         aria-label={translations.chosenStartTime}
-                        aria-describedby="setup-chosen-start-hint"
+                        aria-describedby={startError ? "setup-chosen-start-error" : "setup-chosen-start-hint"}
+                        aria-invalid={startError ? true : undefined}
+                        oninput={clearStartError}
                         required
                         disabled={disabled}
                     />
+                    {#if startError}
+                        <p id="setup-chosen-start-error" class="setup__field-error" role="alert">{startError}</p>
+                    {/if}
                 {/if}
             </div>
 
@@ -217,21 +276,33 @@
                 </span>
                 <div class="setup__duration-fields">
                     {#each durationUnits as unit}
-                        <label class="setup__duration-unit" class:setup__duration-unit--divided={unit !== "hours"}>
+                        <label
+                            class="setup__duration-unit"
+                            class:setup__duration-unit--divided={unit !== "hours"}
+                            class:setup__duration-unit--invalid={validation?.field === unit}
+                        >
                             {translations.durationUnits[unit]}
                             <input
+                                id={`setup-duration-${unit}`}
                                 class="setup__input setup__input--duration"
                                 type="number"
+                                name={unit}
                                 min="0"
                                 max={unit === "hours" ? undefined : 59}
                                 inputmode="numeric"
                                 placeholder="0"
                                 bind:value={draftDuration[unit]}
+                                aria-invalid={validation?.field === unit ? true : undefined}
+                                aria-describedby={validation?.field === unit ? "setup-duration-error" : undefined}
+                                oninput={() => clearDurationError(unit)}
                                 {disabled}
                             />
                         </label>
                     {/each}
                 </div>
+                {#if durationError}
+                    <p id="setup-duration-error" class="setup__field-error" role="alert">{durationError}</p>
+                {/if}
                 {#if showWalkthrough}
                     <p id="setup-duration-hint" class="setup__hint">{translations.workDurationHelp}</p>
                 {/if}
@@ -267,6 +338,7 @@
                 {translations.closeButton}
             </button>
             <button
+                id="setup-start-button"
                 class="setup__button setup__button--start"
                 type="submit"
                 aria-describedby={scheduledTime || startsInOvertime ? "setup-start-notice" : undefined}
@@ -291,10 +363,8 @@
             style:--setup-input-background-color={theme.inputBackgroundColor}
             style:--setup-danger-color={theme.dangerColor}
             aria-labelledby="setup-title"
-            onsubmit={(event) => {
-                event.preventDefault();
-                onStart?.(startInput);
-            }}
+            novalidate
+            onsubmit={submitSetup}
         >
             <div class="setup__header">
                 <div class="setup__brand"><GrassIcon size={14} />touchgrass</div>
@@ -477,6 +547,13 @@
         line-height: 1.4;
     }
 
+    .setup__field-error {
+        margin: 0;
+        color: var(--setup-danger-color);
+        font-size: 0.84rem;
+        line-height: 1.4;
+    }
+
     .setup__update {
         display: grid;
         gap: 8px;
@@ -542,6 +619,11 @@
         border-inline-start: 1px solid var(--setup-border-color);
     }
 
+    .setup__duration-unit--invalid {
+        color: var(--setup-danger-color);
+        background: color-mix(in srgb, var(--setup-danger-color) 8%, transparent);
+    }
+
     .setup__duration-unit:focus-within {
         background: color-mix(in srgb, var(--setup-primary-color) 8%, transparent);
         box-shadow: inset 0 0 0 2px var(--setup-primary-color);
@@ -569,33 +651,47 @@
     }
 
     .setup__segment-option {
-        border: 0;
+        position: relative;
+    }
+
+    .setup__segment-radio {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        margin: 0;
+        opacity: 0;
+        cursor: pointer;
+    }
+
+    .setup__segment-label {
+        display: grid;
+        place-items: center;
+        height: 100%;
         border-radius: 5px;
-        background: transparent;
         color: var(--setup-muted-text-color);
         padding: 7px 4px;
         font-size: 0.82rem;
         font-weight: 600;
-        cursor: pointer;
+        text-align: center;
         transition: background-color 0.15s ease, color 0.15s ease;
     }
 
-    .setup__segment-option:not(.setup__segment-option--active):hover:not(:disabled) {
+    .setup__segment-radio:not(:checked, :disabled):hover + .setup__segment-label {
         background: color-mix(in srgb, var(--setup-text-color) 8%, transparent);
         color: var(--setup-text-color);
     }
 
-    .setup__segment-option--active {
+    .setup__segment-radio:checked + .setup__segment-label {
         background: color-mix(in srgb, var(--setup-primary-color) 16%, transparent);
         color: var(--setup-text-color);
     }
 
-    .setup__segment-option:disabled {
-        cursor: default;
+    .setup__segment-radio:disabled + .setup__segment-label {
         opacity: 0.6;
     }
 
-    .setup__segment-option:focus-visible,
+    .setup__segment-radio:focus-visible + .setup__segment-label,
     .setup__close-button:focus-visible {
         outline: 2px solid var(--setup-primary-color);
         outline-offset: -2px;
@@ -644,6 +740,10 @@
         border-color: var(--setup-primary-color);
         outline: 1px solid var(--setup-primary-color);
         outline-offset: 1px;
+    }
+
+    .setup__input[aria-invalid="true"] {
+        border-color: var(--setup-danger-color);
     }
 
     .setup__input--duration {
@@ -705,6 +805,11 @@
         background: color-mix(in srgb, var(--setup-primary-color) 76%, var(--setup-text-color));
         padding-block: 8px;
         font-size: 0.9rem;
+    }
+
+    .setup__button:focus-visible {
+        outline: 2px solid var(--setup-primary-color);
+        outline-offset: 2px;
     }
 
     .setup__button:not(.setup__button--secondary):hover:not(:disabled) {
