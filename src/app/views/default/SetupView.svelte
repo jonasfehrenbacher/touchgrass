@@ -13,6 +13,9 @@
     export let error = "";
     export let dayOff = false;
     export let disabled = false;
+    export let updateVersion: string | null = null;
+    export let updating = false;
+    export let updateFailed = false;
     export let theme: ThemeConfig = DEFAULT_THEME;
     export let position = "center";
     export let alwaysOnTop = false;
@@ -22,6 +25,8 @@
     export let onDateChange: ((now: Date) => void) | undefined = undefined;
     export let onClose: (() => void) | undefined = undefined;
     export let onOpenSettings: (() => void) | undefined = undefined;
+    export let onInstallUpdate: (() => void) | undefined = undefined;
+    export let onPostponeUpdate: (() => void) | undefined = undefined;
 
     type StartMode = "current" | "custom";
 
@@ -133,6 +138,30 @@
             <p class="setup__error">{error}</p>
         {/if}
 
+        {#if updateVersion}
+            <section class="setup__update" aria-labelledby="setup-update-title">
+                <h2 id="setup-update-title" class="setup__update-title">{translations.updateAvailable.replace("{version}", updateVersion)}</h2>
+                {#if updating}
+                    <p class="setup__update-text" role="status">{translations.installingUpdate}</p>
+                {:else}
+                    <p class="setup__update-text">{onInstallUpdate ? translations.updateDescription : translations.manualUpdateDescription}</p>
+                    {#if updateFailed}
+                        <p class="setup__update-text" role="alert">{translations.updateFailed}</p>
+                    {/if}
+                    <div class="setup__update-actions">
+                        <button class="setup__button setup__button--secondary" type="button" disabled={disabled} onclick={onPostponeUpdate}>
+                            {translations.postponeUpdate}
+                        </button>
+                        {#if onInstallUpdate}
+                            <button class="setup__button" type="button" disabled={disabled} onclick={onInstallUpdate}>
+                                {translations.installUpdate}
+                            </button>
+                        {/if}
+                    </div>
+                {/if}
+            </section>
+        {/if}
+
         <div class="setup__fields">
             {#if dayOff}
                 <p class="setup__summary">{translations.dayOff}</p>
@@ -209,7 +238,7 @@
         </div>
 
         <div class="setup__actions">
-            <button class="setup__button setup__button--secondary" type="button" onclick={onClose}>
+            <button class="setup__button setup__button--secondary" type="button" disabled={!onClose} onclick={onClose}>
                 {translations.closeButton}
             </button>
             <button class="setup__button" type="submit" disabled={disabled}>{translations.startButton}</button>
@@ -314,6 +343,28 @@
         color: var(--setup-danger-color);
         font-size: 0.9rem;
         line-height: 1.4;
+    }
+
+    .setup__update {
+        display: grid;
+        gap: 8px;
+        margin-bottom: 20px;
+        padding: 12px;
+        border: 1px solid var(--setup-border-color);
+        border-radius: 6px;
+    }
+
+    .setup__update-title,
+    .setup__update-text {
+        margin: 0;
+        font-size: 0.9rem;
+    }
+
+    .setup__update-actions {
+        display: flex;
+        justify-content: flex-end;
+        flex-wrap: wrap;
+        gap: 6px;
     }
 
     .setup__fields {

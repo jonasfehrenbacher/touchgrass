@@ -44,6 +44,12 @@ Download `SHA256SUMS` from the same release as your package and put both files i
 - **Linux** — Run `sha256sum --check --ignore-missing SHA256SUMS` and confirm your package is listed as `OK`.
 - **Windows** — Run `Get-FileHash -Algorithm SHA256 -LiteralPath 'your-installer.exe'` in PowerShell, replacing `your-installer.exe` with the downloaded filename. Compare the hash with the line for that filename in `SHA256SUMS`. The letters can differ in case.
 
+### Application updates
+
+**Settings → General → Updates** shows the installed version and update status. Turn on **Check for updates automatically** and save. touchgrass checks at launch and then daily until it finds an update. The status shows whether you’re up to date, a newer version is available, or the check couldn’t finish.
+
+On the update-capable Linux AppImage, choose **Install and restart** on the setup screen between workdays. touchgrass verifies the signed update before installing. For Debian, RPM, and Windows packages, use the package manager or download source you originally used.
+
 ## Make it yours
 
 Use the gear icon on the setup screen to set your default workday length, theme, timer display, grass border, and end-of-day alerts. Saved changes take effect immediately and are stored in `touchgrass.toml`. For custom palettes, timer color tiers, and other advanced options, select **Open TOML file** and restart touchgrass after editing the file.

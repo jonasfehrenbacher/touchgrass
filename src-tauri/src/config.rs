@@ -572,6 +572,14 @@ pub struct SystemConfig {
     pub end_of_day: SystemEndOfDayConfig,
     /// Desktop display behavior.
     pub display: SystemDisplayConfig,
+    /// Application update preferences.
+    pub updates: UpdatesConfig,
+}
+
+#[derive(Debug, Default, Deserialize, Serialize)]
+#[serde(default, rename_all(serialize = "camelCase"))]
+pub struct UpdatesConfig {
+    pub check_automatically: bool,
 }
 
 #[derive(Debug, Deserialize, Serialize)]

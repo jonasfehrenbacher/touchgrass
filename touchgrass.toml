@@ -4,7 +4,7 @@
 #   language         — UI language, either "en" or "de"
 #   theme / [themes.*] — reusable visual palettes
 #   [state.*]  — per-state configuration (setup, timer, overtime, end of day)
-#   [system.*] — native integration (autostart, end-of-day effects)
+#   [system.*] — native integration (autostart, end-of-day effects, updates)
 
 language = "en"
 theme = "dark"
@@ -135,6 +135,10 @@ milky_glass = false
 
 [system.autostart]
 enabled = true
+
+[system.updates]
+# Check for newer versions at launch and daily while touchgrass is open.
+check_automatically = false
 
 [system.display]
 # Mirror the compact timer overlay to every connected monitor.

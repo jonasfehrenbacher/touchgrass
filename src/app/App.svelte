@@ -1,9 +1,11 @@
 <script lang="ts">
+    import { invoke } from "@tauri-apps/api/core";
     import type { Event as TauriEvent } from "@tauri-apps/api/event";
     import { getCurrentWindow } from "@tauri-apps/api/window";
     import { onDestroy, onMount } from "svelte";
     import { ConfigLoader, DEFAULT_THEME, SETTINGS_SAVED_EVENT, resolveStateTheme, type AppConfig, type StateThemeConfig, type ThemeConfig } from "./config";
     import { EndOfDayEffects } from "./desktop/EndOfDayEffects";
+    import type { UpdateInfo } from "./desktop/UpdateInfo";
     import {
         GrassBorderCoordinator,
         GRASS_BORDER_STATE_EVENT,
@@ -87,9 +89,18 @@
     let stopGrassBorderListener: (() => void) | null = null;
     let stopSettingsListener: (() => void) | null = null;
     let openingSettings = false;
+    let restored = false;
+    let startingWorkday = false;
+    let updateInterval: number | null = null;
+    let checkingForUpdate = false;
+    let updateVersion: string | null = null;
+    let canInstallUpdate = false;
+    let installingUpdate = false;
+    let updateFailed = false;
 
     // Svelte reruns this reactive statement whenever renderState.status changes.
     $: isTimerScreen = timerScreenStatuses.includes(renderState.status);
+    $: scheduleUpdateChecks(isTauriAvailable && restored && (config?.system.updates.checkAutomatically ?? false));
 
     // Fire the native end-of-day effects once, the first time the session reaches
     // the actual end of day, and re-arm when it returns to setup.
@@ -177,6 +188,7 @@
             if (isTimerScreenStatus(renderState.status)) {
                 startTimerUpdates();
             }
+            restored = true;
         } catch (error) {
             showAppError(
                 activeTranslations.app.startupErrorTitle,
@@ -189,6 +201,7 @@
 
     onDestroy(() => {
         stopTimerUpdates();
+        scheduleUpdateChecks(false);
         stopTimerMirrorListener?.();
         stopGrassBorderListener?.();
         stopSettingsListener?.();
@@ -200,6 +213,7 @@
     // touch the window itself, so the app layer performs the actual teardown
     // when the session enters that state.
     async function closeApp(): Promise<void> {
+        if (installingUpdate) return;
         if (session) {
             renderState = session.closeSetup();
         }
@@ -259,6 +273,7 @@
     }
 
     async function startWorkday(input: WorkdayStartInput): Promise<void> {
+        if (startingWorkday || installingUpdate) return;
         if (!session) {
             renderState = WorkdaySession.initialRenderState(
                 renderState.setupStartTime,
@@ -268,6 +283,7 @@
             return;
         }
 
+        startingWorkday = true;
         try {
             await Logger.info("workday.start", "Starting workday.", input);
             renderState = await session.start(input);
@@ -280,10 +296,54 @@
                 "workday.start",
             );
             return;
+        } finally {
+            startingWorkday = false;
         }
 
         if (isTimerScreenStatus(renderState.status)) {
             startTimerUpdates();
+        }
+    }
+
+    function scheduleUpdateChecks(enabled: boolean): void {
+        if (enabled && updateInterval === null) {
+            updateInterval = window.setInterval(() => void checkForUpdate(), 24 * 60 * 60 * 1000);
+            void checkForUpdate();
+        } else if (!enabled && updateInterval !== null) {
+            window.clearInterval(updateInterval);
+            updateInterval = null;
+            updateVersion = null;
+            updateFailed = false;
+        }
+    }
+
+    async function checkForUpdate(): Promise<void> {
+        if (checkingForUpdate || updateVersion || installingUpdate) return;
+        checkingForUpdate = true;
+        try {
+            const info = await invoke<UpdateInfo>("check_for_update");
+            if (updateInterval !== null) {
+                updateVersion = info.check.status === "available" ? info.check.version : null;
+                canInstallUpdate = info.canInstall;
+            }
+        } catch (error) {
+            void Logger.warn("updates", "Update check failed.", error);
+        } finally {
+            checkingForUpdate = false;
+        }
+    }
+
+    async function installUpdate(): Promise<void> {
+        if (!updateVersion || !canInstallUpdate || startingWorkday || installingUpdate || renderState.status !== "setup") return;
+        installingUpdate = true;
+        updateFailed = false;
+        try {
+            await invoke("install_update", { version: updateVersion });
+        } catch (error) {
+            updateFailed = true;
+            void Logger.warn("updates", "Update installation failed.", error);
+        } finally {
+            installingUpdate = false;
         }
     }
 
@@ -509,17 +569,25 @@
         duration={renderState.setupDuration}
         error={renderState.setupError}
         dayOff={renderState.setupDayOff}
-        disabled={!session}
+        disabled={!session || startingWorkday || installingUpdate}
         theme={config ? stateTheme(config.state.setup) : DEFAULT_THEME}
         position={config?.state.setup.position ?? "center"}
         alwaysOnTop={config?.state.setup.alwaysOnTop ?? false}
         milkyGlass={config?.state.setup.milkyGlass ?? false}
         translations={activeTranslations.setup}
+        {updateVersion}
+        updating={installingUpdate}
+        {updateFailed}
         onStart={startWorkday}
         onDateChange={(now) => {
             if (session) renderState = session.tick(now);
         }}
-        onClose={closeApp}
+        onClose={installingUpdate ? undefined : closeApp}
         onOpenSettings={openSettings}
+        onInstallUpdate={canInstallUpdate ? installUpdate : undefined}
+        onPostponeUpdate={() => {
+            updateVersion = null;
+            updateFailed = false;
+        }}
     />
 {/if}

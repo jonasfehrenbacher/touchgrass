@@ -5,6 +5,7 @@
 
 mod config;
 mod logger;
+mod updates;
 
 use logger::Logger;
 use std::{collections::BTreeMap, fs, path::Path, sync::Mutex};
@@ -329,6 +330,7 @@ fn make_grass_window_click_through(app: AppHandle, label: String) -> Result<(), 
 pub fn run() {
     tauri::Builder::default()
         .manage(ConfiguredSound::default())
+        .manage(updates::UpdateStatus::default())
         .plugin(tauri_plugin_autostart::init(
             MacosLauncher::LaunchAgent,
             None,
@@ -359,6 +361,16 @@ pub fn run() {
             }
 
             DesktopIntegration::apply(app);
+            #[cfg(target_os = "linux")]
+            if let Err(error) = updates::setup(app) {
+                DesktopIntegration::log(
+                    app.handle(),
+                    "ERROR",
+                    "updates",
+                    "Failed to initialize the application updater.",
+                    Some(&error.to_string()),
+                );
+            }
             if let Some(window) = app.get_webview_window("main") {
                 let handle = app.handle().clone();
                 window.on_window_event(move |event| {
@@ -398,7 +410,10 @@ pub fn run() {
             open_log_file,
             log_message,
             relax_current_window_min_size,
-            make_grass_window_click_through
+            make_grass_window_click_through,
+            updates::get_update_info,
+            updates::check_for_update,
+            updates::install_update,
         ])
         .run(tauri::generate_context!())
         .expect("failed to run touchgrass");

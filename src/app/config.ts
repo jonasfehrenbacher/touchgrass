@@ -139,6 +139,7 @@ export interface SystemConfig {
     autostart: AutostartConfig;
     endOfDay: SystemEndOfDayConfig;
     display: SystemDisplayConfig;
+    updates: { checkAutomatically: boolean };
 }
 
 export interface AutostartConfig {
@@ -263,6 +264,7 @@ export class ConfigLoader {
             autostart: { enabled: true },
             endOfDay: { notification: true, sound: true, soundVolume: 0.2, soundFile: null },
             display: { mirrorTimerOnAllMonitors: false },
+            updates: { checkAutomatically: false },
         },
     };
 

@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "settings",
-  "description": "Allows the settings window to close itself.",
+  "description": "Allows the settings window to close itself and receive update status.",
   "windows": ["settings"],
-  "permissions": ["core:window:allow-close"]
+  "permissions": ["core:window:allow-close", "core:event:allow-listen", "core:event:allow-unlisten"]
 }

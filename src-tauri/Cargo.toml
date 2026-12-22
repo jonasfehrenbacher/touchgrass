@@ -20,6 +20,8 @@ tauri-plugin-notification = "2"
 tauri-plugin-store = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+reqwest = { version = "0.13", default-features = false, features = ["json", "rustls-no-provider"] }
+rustls = { version = "0.23", default-features = false, features = ["ring"] }
 toml = "0.8"
 toml_edit = "0.20"
 tempfile = "3"
@@ -29,3 +31,4 @@ chrono = { version = "0.4", default-features = false, features = ["clock"] }
 # can shrink to small content (e.g. the timer pill). Must match Tauri's gtk.
 [target.'cfg(target_os = "linux")'.dependencies]
 gtk = "0.18"
+tauri-plugin-updater = { version = "2", default-features = false, features = ["rustls-tls"] }

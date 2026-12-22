@@ -1,9 +1,12 @@
 <script lang="ts">
+    import { invoke } from "@tauri-apps/api/core";
     import { getCurrentWindow } from "@tauri-apps/api/window";
     import { onMount } from "svelte";
     import GrassIcon from "../../components/GrassIcon.svelte";
     import { ConfigLoader, DEFAULT_THEME, WEEKDAYS, resolveStateTheme, type AppConfig, type SettingsChanges, type SettingsConfig, type SetupStateConfig, type Weekday } from "../../config";
+    import { UPDATE_INFO_EVENT, type UpdateInfo } from "../../desktop/UpdateInfo";
     import { translations } from "../../i18n/translations";
+    import { Logger } from "../../Logger";
     import { SetupInputParser } from "../../modules/workday/SetupInputParser";
 
     type Section = "general" | "display" | "alerts";
@@ -34,6 +37,7 @@
             "state.end_of_day.show_popup": state.endOfDay.showPopup,
             "state.end_of_day.message": state.endOfDay.message,
             "system.autostart.enabled": system.autostart.enabled,
+            "system.updates.check_automatically": system.updates.checkAutomatically,
             "system.display.mirror_timer_on_all_monitors": system.display.mirrorTimerOnAllMonitors,
             "system.end_of_day.notification": system.endOfDay.notification,
             "system.end_of_day.sound": system.endOfDay.sound,
@@ -69,6 +73,7 @@
     let busy = false;
     let choosingSoundFile = false;
     let soundFileError = "";
+    let updateInfo: UpdateInfo | null = null;
     let saved = false;
     let error = "";
     let details = "";
@@ -90,6 +95,18 @@
 
     onMount(() => {
         void load();
+        const stopUpdateListener = getCurrentWindow().listen<UpdateInfo>(UPDATE_INFO_EVENT, ({ payload }) => {
+            updateInfo = payload;
+        }).catch((reason) => {
+            void Logger.warn("updates", "Could not listen for update status.", reason);
+        });
+        void stopUpdateListener.then(async () => {
+            const info = await invoke<UpdateInfo>("get_update_info");
+            updateInfo ??= info;
+        }).catch((reason) => {
+            void Logger.warn("updates", "Could not load update status.", reason);
+        });
+        return () => { void stopUpdateListener.then((stop) => stop?.()); };
     });
 
     function setLoaded(settings: SettingsConfig): void {
@@ -423,6 +440,40 @@
                             <span>{labels.autostart}</span>
                             <input class="settings__switch" type="checkbox" role="switch" bind:checked={draft["system.autostart.enabled"]} />
                         </label>
+                    </section>
+                    <section class="settings__group" aria-labelledby="settings-updates">
+                        <h3 id="settings-updates">{labels.updates}</h3>
+                        <label class="settings__row">
+                            <span>{labels.checkForUpdates}</span>
+                            <input class="settings__switch" type="checkbox" role="switch" bind:checked={draft["system.updates.check_automatically"]} />
+                        </label>
+                        {#if updateInfo}
+                            <div class="settings__row">
+                                <span>{labels.currentVersion}</span>
+                                <span>{updateInfo.currentVersion}</span>
+                            </div>
+                        {/if}
+                        <div class="settings__row">
+                            <span>{labels.updateStatus}</span>
+                            <span role="status">
+                                {#if !loaded.config.system.updates.checkAutomatically}
+                                    {labels.updateChecksOff}
+                                {:else if updateInfo?.check.status === "checking"}
+                                    {labels.updateChecking}
+                                {:else if updateInfo?.check.status === "upToDate"}
+                                    {labels.updateUpToDate}
+                                {:else if updateInfo?.check.status === "available"}
+                                    {labels.updateVersionAvailable.replace("{version}", updateInfo.check.version)}
+                                {:else if updateInfo?.check.status === "failed"}
+                                    {labels.updateCheckFailed}
+                                {:else}
+                                    {labels.updateNotChecked}
+                                {/if}
+                            </span>
+                        </div>
+                        {#if updateInfo && !updateInfo.canInstall}
+                            <p class="settings__updates-hint">{translations[language].setup.manualUpdateDescription}</p>
+                        {/if}
                     </section>
                 {:else if section === "display"}
                     <div class="settings__preview">
@@ -768,11 +819,16 @@
         font-weight: 650;
     }
 
-    .settings__schedule-hint {
+    .settings__schedule-hint,
+    .settings__updates-hint {
         margin: 0;
         padding: 0 17px 13px;
         color: var(--muted);
         font-size: 0.8rem;
+    }
+
+    .settings__updates-hint {
+        padding-top: 13px;
     }
 
     .settings__weekdays {
