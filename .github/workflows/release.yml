@@ -105,9 +105,12 @@ jobs:
             echo 'Configure TOUCHGRASS_UPDATER_PUBLIC_KEY and TAURI_SIGNING_PRIVATE_KEY before releasing.' >&2
             exit 1
           fi
-          updater_config=$(jq -n --arg key "$UPDATER_PUBLIC_KEY" \
+          # Pass a file path so npm's Windows script shell does not split inline JSON.
+          updater_config="$RUNNER_TEMP/touchgrass-updater.json"
+          jq -n --arg key "$UPDATER_PUBLIC_KEY" \
             --arg endpoint "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/latest/download/latest.json" \
-            '{bundle: {createUpdaterArtifacts: true}, plugins: {updater: {pubkey: $key, endpoints: [$endpoint], requireSignedVersion: true}}}')
+            '{bundle: {createUpdaterArtifacts: true}, plugins: {updater: {pubkey: $key, endpoints: [$endpoint], requireSignedVersion: true}}}' \
+            > "$updater_config"
           npm run tauri -- build --ci --config "$updater_config" -- --locked
 
       - name: Collect packages
