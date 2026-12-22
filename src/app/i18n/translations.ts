@@ -155,7 +155,7 @@ const en = {
         close: "Close",
     },
     timer: {
-        finishTitle: "Click to finish workday.",
+        finishTitle: "Open finish options",
     },
     waitingForStart: {
         startsLabel: "Starts",
@@ -356,7 +356,7 @@ const de: AppTranslations = {
         close: "Schließen",
     },
     timer: {
-        finishTitle: "Klicken, um den Arbeitstag zu beenden.",
+        finishTitle: "Optionen zum Beenden öffnen",
     },
     waitingForStart: {
         startsLabel: "Beginnt",
