@@ -2,6 +2,7 @@
     import { invoke } from "@tauri-apps/api/core";
     import type { Event as TauriEvent } from "@tauri-apps/api/event";
     import { getCurrentWindow } from "@tauri-apps/api/window";
+    import { LazyStore } from "@tauri-apps/plugin-store";
     import { onDestroy, onMount } from "svelte";
     import { ConfigLoader, DEFAULT_THEME, SETTINGS_SAVED_EVENT, resolveStateTheme, type AppConfig, type StateThemeConfig, type ThemeConfig } from "./config";
     import { EndOfDayEffects } from "./desktop/EndOfDayEffects";
@@ -54,6 +55,10 @@
     const isGrassBorderWindow = new URLSearchParams(window.location.search).get(GRASS_BORDER_WINDOW_QUERY)
         === GRASS_BORDER_WINDOW_VALUE;
     const isAuxiliaryWindow = isTimerMirrorWindow || isGrassBorderWindow;
+    const walkthroughStore = isTauriAvailable && !isAuxiliaryWindow
+        ? new LazyStore("onboarding.json", { autoSave: false })
+        : null;
+    const walkthroughKey = "touchgrass.walkthroughSeen";
     const persistence: WorkdayPersistence = isTauriAvailable
         ? new TauriStoreWorkdayPersistence()
         : new LocalStorageWorkdayPersistence();
@@ -90,6 +95,8 @@
     let stopSettingsListener: (() => void) | null = null;
     let openingSettings = false;
     let restored = false;
+    let showWalkthrough = false;
+    let dismissingWalkthrough = false;
     let startingWorkday = false;
     let updateInterval: number | null = null;
     let checkingForUpdate = false;
@@ -187,6 +194,8 @@
 
             if (isTimerScreenStatus(renderState.status)) {
                 startTimerUpdates();
+            } else if (renderState.status === "setup") {
+                showWalkthrough = !(await hasSeenWalkthrough());
             }
             restored = true;
         } catch (error) {
@@ -198,6 +207,46 @@
             );
         }
     });
+
+    async function hasSeenWalkthrough(): Promise<boolean> {
+        try {
+            return walkthroughStore
+                ? (await walkthroughStore.get<boolean>(walkthroughKey)) === true
+                : localStorage.getItem(walkthroughKey) === "true";
+        } catch (error) {
+            void Logger.warn("onboarding", "Could not read the walkthrough preference.", error);
+            return false;
+        }
+    }
+
+    async function saveWalkthroughSeen(): Promise<void> {
+        try {
+            if (walkthroughStore) {
+                await walkthroughStore.set(walkthroughKey, true);
+                await walkthroughStore.save();
+            } else {
+                localStorage.setItem(walkthroughKey, "true");
+            }
+        } catch (error) {
+            void Logger.warn("onboarding", "Could not save the walkthrough preference.", error);
+        }
+    }
+
+    async function toggleWalkthrough(): Promise<void> {
+        if (dismissingWalkthrough || startingWorkday || installingUpdate) return;
+        if (!showWalkthrough) {
+            showWalkthrough = true;
+            return;
+        }
+
+        dismissingWalkthrough = true;
+        try {
+            await saveWalkthroughSeen();
+        } finally {
+            showWalkthrough = false;
+            dismissingWalkthrough = false;
+        }
+    }
 
     onDestroy(() => {
         stopTimerUpdates();
@@ -273,7 +322,7 @@
     }
 
     async function startWorkday(input: WorkdayStartInput): Promise<void> {
-        if (startingWorkday || installingUpdate) return;
+        if (startingWorkday || installingUpdate || dismissingWalkthrough) return;
         if (!session) {
             renderState = WorkdaySession.initialRenderState(
                 renderState.setupStartTime,
@@ -286,7 +335,12 @@
         startingWorkday = true;
         try {
             await Logger.info("workday.start", "Starting workday.", input);
-            renderState = await session.start(input);
+            const nextState = await session.start(input);
+            if (showWalkthrough && isTimerScreenStatus(nextState.status)) {
+                await saveWalkthroughSeen();
+                showWalkthrough = false;
+            }
+            renderState = nextState;
             await Logger.info("workday.start", "Workday start completed.", { status: renderState.status });
         } catch (error) {
             showAppError(
@@ -563,18 +617,19 @@
         translations={activeTranslations.timer}
         onClick={requestEndOfDay}
     />
-{:else}
+{:else if restored}
     <SetupView
         startTime={renderState.setupStartTime}
         duration={renderState.setupDuration}
         error={renderState.setupError}
         dayOff={renderState.setupDayOff}
-        disabled={!session || startingWorkday || installingUpdate}
+        disabled={startingWorkday || installingUpdate || dismissingWalkthrough}
         theme={config ? stateTheme(config.state.setup) : DEFAULT_THEME}
         position={config?.state.setup.position ?? "center"}
         alwaysOnTop={config?.state.setup.alwaysOnTop ?? false}
         milkyGlass={config?.state.setup.milkyGlass ?? false}
         translations={activeTranslations.setup}
+        {showWalkthrough}
         {updateVersion}
         updating={installingUpdate}
         {updateFailed}
@@ -583,6 +638,7 @@
             if (session) renderState = session.tick(now);
         }}
         onClose={installingUpdate ? undefined : closeApp}
+        onToggleWalkthrough={toggleWalkthrough}
         onOpenSettings={openSettings}
         onInstallUpdate={updateInstallMethod === "appImage" ? installUpdate : undefined}
         updateInSettings={updateInstallMethod === "windows"}

@@ -1,9 +1,10 @@
 <script lang="ts">
-    import { onDestroy } from "svelte";
+    import { onDestroy, tick } from "svelte";
     import { WindowPresenter } from "../../desktop/WindowPresenter";
     import { SetupInputParser } from "../../modules/workday/SetupInputParser";
     import GrassIcon from "../../components/GrassIcon.svelte";
     import Tooltip from "./Tooltip.svelte";
+    import WalkthroughView from "./WalkthroughView.svelte";
     import { DEFAULT_THEME, type ThemeConfig } from "../../config";
     import { translations as appTranslations, type AppTranslations } from "../../i18n/translations";
     import settingsIconUrl from "../../../../images/settings_24dp_FFF_FILL0_wght400_GRAD0_opsz24.svg?url";
@@ -21,10 +22,12 @@
     export let alwaysOnTop = false;
     export let milkyGlass = false;
     export let translations: AppTranslations["setup"] = appTranslations.en.setup;
+    export let showWalkthrough = false;
     export let onStart: ((input: { startTime: string; duration: string }) => void) | undefined = undefined;
     export let onDateChange: ((now: Date) => void) | undefined = undefined;
     export let onClose: (() => void) | undefined = undefined;
     export let onOpenSettings: (() => void) | undefined = undefined;
+    export let onToggleWalkthrough: (() => Promise<void>) | undefined = undefined;
     export let onInstallUpdate: (() => void) | undefined = undefined;
     export let updateInSettings = false;
     export let onPostponeUpdate: (() => void) | undefined = undefined;
@@ -34,6 +37,7 @@
     let mode: StartMode = startTime ? "custom" : "current";
     let draftCustomTime = startTime || SetupInputParser.formatClockTime(new Date());
     let draftDuration = duration;
+    let guideToggle: HTMLButtonElement;
 
     // Props arrive asynchronously (config-derived defaults load after mount), so
     // re-seed the drafts whenever an incoming value changes. Tracking the last
@@ -95,45 +99,24 @@
     function startWorkday(): void {
         onStart?.({ startTime: mode === "current" ? "" : draftCustomTime, duration: draftDuration });
     }
+
+    async function toggleWalkthrough(): Promise<void> {
+        await onToggleWalkthrough?.();
+        await tick();
+        guideToggle?.focus();
+    }
 </script>
 
+<svelte:window onkeydown={(event) => {
+    if (event.key === "Escape" && showWalkthrough && !disabled) void toggleWalkthrough();
+}} />
+
 <main class="setup" data-tauri-drag-region="deep">
-    <form
-        class="setup__panel"
-        use:WindowPresenter.present={{ mode: "panel", position, alwaysOnTop, milkyGlass }}
-        style:--setup-background-color={theme.backgroundColor}
-        style:--setup-text-color={theme.textColor}
-        style:--setup-muted-text-color={theme.mutedTextColor}
-        style:--setup-primary-color={theme.primaryColor}
-        style:--setup-primary-text-color={theme.primaryTextColor}
-        style:--setup-border-color={theme.borderColor}
-        style:--setup-input-background-color={theme.inputBackgroundColor}
-        style:--setup-danger-color={theme.dangerColor}
-        aria-labelledby="setup-title"
-        onsubmit={(event) => {
-            event.preventDefault();
-            startWorkday();
-        }}
-    >
-        <div class="setup__header">
-            <p class="setup__eyebrow"><GrassIcon size={14} color={theme.primaryColor} />touchgrass</p>
-            <button
-                class="setup__icon-button"
-                type="button"
-                aria-label={translations.settingsLabel}
-                title={translations.settingsLabel}
-                disabled={disabled || !onOpenSettings}
-                onclick={onOpenSettings}
-            >
-                <span
-                    class="setup__settings-icon"
-                    style={`--setup-settings-icon: url("${settingsIconUrl}")`}
-                    aria-hidden="true"
-                ></span>
-            </button>
-        </div>
-        <h1 id="setup-title" class="setup__title">{translations.title}</h1>
-        <p class="setup__description">{translations.description}</p>
+    {#snippet setupFields()}
+        <h1 id="setup-title" class="setup__title" class:setup__title--guided={showWalkthrough}>{translations.title}</h1>
+        {#if !showWalkthrough}
+            <p class="setup__description">{translations.description}</p>
+        {/if}
 
         {#if error}
             <p class="setup__error">{error}</p>
@@ -223,11 +206,13 @@
             <div class="setup__field">
                 <span class="setup__label-row">
                     <label class="setup__label" for="setup-work-duration-input">{translations.workDurationLabel}</label>
-                    <Tooltip
-                        id="setup-work-duration-tooltip"
-                        label={translations.workDurationTooltipLabel}
-                        text={translations.workDurationTooltip}
-                    />
+                    {#if !showWalkthrough}
+                        <Tooltip
+                            id="setup-work-duration-tooltip"
+                            label={translations.workDurationTooltipLabel}
+                            text={translations.workDurationHelp}
+                        />
+                    {/if}
                 </span>
                 <input
                     id="setup-work-duration-input"
@@ -236,9 +221,13 @@
                     bind:value={draftDuration}
                     placeholder="HH:MM"
                     inputmode="numeric"
+                    aria-describedby={showWalkthrough ? "setup-duration-hint" : undefined}
                     disabled={disabled}
                     required
                 />
+                {#if showWalkthrough}
+                    <p id="setup-duration-hint" class="setup__hint">{translations.workDurationHelp}</p>
+                {/if}
             </div>
 
             {#if endPreview}
@@ -250,9 +239,71 @@
             <button class="setup__button setup__button--secondary" type="button" disabled={!onClose} onclick={onClose}>
                 {translations.closeButton}
             </button>
-            <button class="setup__button" type="submit" disabled={disabled}>{translations.startButton}</button>
+            <button class="setup__button setup__button--start" type="submit" disabled={disabled}>{translations.startButton}</button>
         </div>
-    </form>
+    {/snippet}
+
+    {#key showWalkthrough}
+        <form
+            class="setup__panel"
+            class:setup__panel--guided={showWalkthrough}
+            use:WindowPresenter.present={{ mode: "panel", position, alwaysOnTop, milkyGlass }}
+            style:--setup-background-color={theme.backgroundColor}
+            style:--setup-text-color={theme.textColor}
+            style:--setup-muted-text-color={theme.mutedTextColor}
+            style:--setup-primary-color={theme.primaryColor}
+            style:--setup-primary-text-color={theme.primaryTextColor}
+            style:--setup-border-color={theme.borderColor}
+            style:--setup-input-background-color={theme.inputBackgroundColor}
+            style:--setup-danger-color={theme.dangerColor}
+            aria-labelledby="setup-title"
+            onsubmit={(event) => {
+                event.preventDefault();
+                startWorkday();
+            }}
+        >
+            <div class="setup__header">
+                <p class="setup__eyebrow"><GrassIcon size={14} color={theme.primaryColor} />touchgrass</p>
+                <div class="setup__tools">
+                    {#if onToggleWalkthrough}
+                        <button
+                            class="setup__walkthrough-button"
+                            type="button"
+                            bind:this={guideToggle}
+                            aria-expanded={showWalkthrough}
+                            aria-controls={showWalkthrough ? "workday-guide" : undefined}
+                            {disabled}
+                            onclick={toggleWalkthrough}
+                        >
+                            {showWalkthrough ? translations.walkthrough.hide : translations.walkthrough.open}
+                        </button>
+                    {/if}
+                    <button
+                        class="setup__icon-button"
+                        type="button"
+                        aria-label={translations.settingsLabel}
+                        title={translations.settingsLabel}
+                        disabled={disabled || !onOpenSettings}
+                        onclick={onOpenSettings}
+                    >
+                        <span
+                            class="setup__settings-icon"
+                            style={`--setup-settings-icon: url("${settingsIconUrl}")`}
+                            aria-hidden="true"
+                        ></span>
+                    </button>
+                </div>
+            </div>
+            {#if showWalkthrough}
+                <div class="setup__guided-content">
+                    <div>{@render setupFields()}</div>
+                    <WalkthroughView {theme} translations={translations.walkthrough} />
+                </div>
+            {:else}
+                {@render setupFields()}
+            {/if}
+        </form>
+    {/key}
 </main>
 
 <style>
@@ -272,12 +323,35 @@
         padding: 24px;
     }
 
+    .setup__panel--guided {
+        width: 650px;
+        border: 1px solid color-mix(in srgb, var(--setup-border-color) 72%, transparent);
+        border-radius: 18px;
+        background:
+            radial-gradient(ellipse at top left, color-mix(in srgb, var(--setup-primary-color) 9%, transparent), transparent 58%),
+            var(--setup-background-color);
+    }
+
+    .setup__guided-content {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        align-items: start;
+        gap: 20px;
+        margin-top: 20px;
+    }
+
     .setup__header {
         display: flex;
         align-items: center;
         justify-content: space-between;
         gap: 12px;
         margin: 0 0 8px;
+    }
+
+    .setup__tools {
+        display: flex;
+        align-items: center;
+        gap: 8px;
     }
 
     .setup__eyebrow {
@@ -340,11 +414,42 @@
         font-weight: 700;
     }
 
+    .setup__title--guided {
+        margin-bottom: 20px;
+        font-size: 1.65rem;
+        letter-spacing: -0.035em;
+    }
+
     .setup__description {
         margin: 0 0 24px;
         color: var(--setup-muted-text-color);
         font-size: 0.92rem;
         line-height: 1.4;
+    }
+
+    .setup__walkthrough-button {
+        border: 0;
+        border-radius: 6px;
+        background: transparent;
+        color: var(--setup-muted-text-color);
+        padding: 7px 8px;
+        font-size: 0.85rem;
+    }
+
+    .setup__walkthrough-button:hover:not(:disabled) {
+        background: color-mix(in srgb, var(--setup-text-color) 8%, transparent);
+        color: var(--setup-text-color);
+    }
+
+    .setup__walkthrough-button:focus-visible {
+        outline: 2px solid var(--setup-primary-color);
+        outline-offset: 2px;
+    }
+
+    .setup__hint {
+        margin: 0;
+        color: var(--setup-muted-text-color);
+        font-size: 0.84rem;
     }
 
     .setup__error {
@@ -478,6 +583,12 @@
         padding: 9px 14px;
         font-weight: 700;
         transition: filter 0.15s ease;
+    }
+
+    .setup__button--start {
+        min-width: 90px;
+        border-color: transparent;
+        background: color-mix(in srgb, var(--setup-primary-color) 76%, var(--setup-text-color));
     }
 
     .setup__button:not(.setup__button--secondary):hover:not(:disabled) {
