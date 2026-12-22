@@ -74,6 +74,8 @@
     let choosingSoundFile = false;
     let soundFileError = "";
     let updateInfo: UpdateInfo | null = null;
+    let requestingInstall = false;
+    let installRequestFailed = false;
     let saved = false;
     let error = "";
     let details = "";
@@ -84,6 +86,9 @@
         Object.entries(draft ?? {}).filter(([key, value]) => original?.[key as keyof ReturnType<typeof settingsValues>] !== value),
     ) as SettingsChanges;
     $: dirty = JSON.stringify(schedule) !== JSON.stringify(originalSchedule) || Object.keys(changedValues).length > 0;
+    $: installation = updateInfo?.installation;
+    $: updating = requestingInstall || (installation !== undefined && installation.status !== "idle" && installation.status !== "failed");
+    $: installFailed = installRequestFailed || installation?.status === "failed";
     $: themeNames = Object.keys(loaded?.config.themes ?? {}).sort();
     $: soundFile = draft?.["system.end_of_day.sound_file"] ?? "";
     $: soundFileName = soundFile.split(/[\\/]/).pop() || soundFile;
@@ -108,6 +113,20 @@
         });
         return () => { void stopUpdateListener.then((stop) => stop?.()); };
     });
+
+    async function installUpdate(): Promise<void> {
+        if (updating || dirty || busy || updateInfo?.installMethod !== "windows" || updateInfo.check.status !== "available") return;
+        requestingInstall = true;
+        installRequestFailed = false;
+        try {
+            await invoke("install_update", { version: updateInfo.check.version });
+        } catch (reason) {
+            installRequestFailed = true;
+            void Logger.warn("updates", "Update installation failed.", reason);
+        } finally {
+            requestingInstall = false;
+        }
+    }
 
     function setLoaded(settings: SettingsConfig): void {
         loaded = settings;
@@ -313,7 +332,7 @@
         {/if}
 
         {#if draft && loaded && schedule}
-            <fieldset class="settings__fields" disabled={busy}>
+            <fieldset class="settings__fields" disabled={busy || updating}>
                 {#if section === "general"}
                     <section class="settings__group" aria-labelledby="settings-workday">
                         <h3 id="settings-workday">{labels.workday}</h3>
@@ -471,8 +490,35 @@
                                 {/if}
                             </span>
                         </div>
-                        {#if updateInfo && !updateInfo.canInstall}
+                        {#if updateInfo?.installMethod === "manual"}
                             <p class="settings__updates-hint">{translations[language].setup.manualUpdateDescription}</p>
+                        {:else if updating}
+                            <p class="settings__updates-hint" role="status">
+                                {#if installation?.status === "downloading"}
+                                    {labels.updateDownloading}
+                                    {#if installation.percent !== null} {installation.percent}%{/if}
+                                {:else if installation?.status === "verifying"}
+                                    {labels.updateVerifying}
+                                {:else if installation?.status === "launching"}
+                                    {labels.updateLaunching}
+                                {:else}
+                                    {labels.updatePreparing}
+                                {/if}
+                            </p>
+                        {:else if loaded.config.system.updates.checkAutomatically
+                            && updateInfo?.installMethod === "windows" && updateInfo.check.status === "available"}
+                            {#if installFailed}
+                                <p class="settings__updates-hint" role="alert">{labels.updateInstallFailed}</p>
+                            {/if}
+                            <div class="settings__row">
+                                {#if dirty}<small>{labels.updateSaveSettings}</small>{/if}
+                                <button
+                                    class="settings__button settings__button--primary"
+                                    type="button"
+                                    disabled={dirty}
+                                    onclick={installUpdate}
+                                >{installFailed ? labels.updateRetry : labels.installUpdate}</button>
+                            </div>
                         {/if}
                     </section>
                 {:else if section === "display"}
@@ -602,7 +648,7 @@
             {#if dirty}{labels.unsaved}{:else if saved}{labels.saved}{/if}
         </p>
         <button class="settings__button" type="button" disabled={busy} onclick={close}>{dirty ? labels.cancel : labels.close}</button>
-        <button class="settings__button settings__button--primary" type="submit" disabled={!dirty || busy}>
+        <button class="settings__button settings__button--primary" type="submit" disabled={!dirty || busy || updating}>
             {busy && dirty ? labels.saving : labels.save}
         </button>
     </footer>

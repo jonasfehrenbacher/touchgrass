@@ -388,7 +388,7 @@ futures-lite 2.6.1 (Linux) — Apache-2.0 OR MIT
   Source: https://static.crates.io/crates/futures-lite/futures-lite-2.6.1.crate
   Notices: [15] [14] [95]
 
-futures-sink 0.3.34 (Linux) — MIT OR Apache-2.0
+futures-sink 0.3.34 (Windows, Linux) — MIT OR Apache-2.0
   Source: https://static.crates.io/crates/futures-sink/futures-sink-0.3.34.crate
   Notices: [129] [130]
 
@@ -668,7 +668,7 @@ mime 0.3.17 (Windows, Linux) — MIT OR Apache-2.0
   Source: https://static.crates.io/crates/mime/mime-0.3.17.crate
   Notices: [15] [151]
 
-minisign-verify 0.2.5 (Linux) — MIT
+minisign-verify 0.2.5 (Windows, Linux) — MIT
   Source: https://static.crates.io/crates/minisign-verify/minisign-verify-0.2.5.crate
   Notices: [405]
 
@@ -1016,7 +1016,7 @@ tauri-plugin-store 2.4.4 (Windows, Linux) — Apache-2.0 OR MIT
   Source: https://static.crates.io/crates/tauri-plugin-store/tauri-plugin-store-2.4.4.crate
   Notices: [6] [4] [5]
 
-tauri-plugin-updater 2.12.0 (Linux) — Apache-2.0 OR MIT
+tauri-plugin-updater 2.12.0 (Windows, Linux) — Apache-2.0 OR MIT
   Source: https://static.crates.io/crates/tauri-plugin-updater/tauri-plugin-updater-2.12.0.crate
   Notices: [6] [4] [5]
 
@@ -1080,7 +1080,7 @@ tokio-rustls 0.26.6 (Windows, Linux) — MIT OR Apache-2.0
   Source: https://static.crates.io/crates/tokio-rustls/tokio-rustls-0.26.6.crate
   Notices: [417] [418]
 
-tokio-util 0.7.19 (Linux) — MIT
+tokio-util 0.7.19 (Windows, Linux) — MIT
   Source: https://static.crates.io/crates/tokio-util/tokio-util-0.7.19.crate
   Notices: [192]
 
@@ -1318,6 +1318,10 @@ winnow 1.0.4 (Windows, Linux) — MIT
 
 winreg 0.10.1 (Windows) — MIT
   Source: https://static.crates.io/crates/winreg/winreg-0.10.1.crate
+  Notices: [207]
+
+winreg 0.55.0 (Windows) — MIT
+  Source: https://static.crates.io/crates/winreg/winreg-0.55.0.crate
   Notices: [207]
 
 writeable 0.6.4 (Windows, Linux) — Unicode-3.0

@@ -26,6 +26,7 @@
     export let onClose: (() => void) | undefined = undefined;
     export let onOpenSettings: (() => void) | undefined = undefined;
     export let onInstallUpdate: (() => void) | undefined = undefined;
+    export let updateInSettings = false;
     export let onPostponeUpdate: (() => void) | undefined = undefined;
 
     type StartMode = "current" | "custom";
@@ -144,7 +145,15 @@
                 {#if updating}
                     <p class="setup__update-text" role="status">{translations.installingUpdate}</p>
                 {:else}
-                    <p class="setup__update-text">{onInstallUpdate ? translations.updateDescription : translations.manualUpdateDescription}</p>
+                    <p class="setup__update-text">
+                        {#if onInstallUpdate}
+                            {translations.updateDescription}
+                        {:else if updateInSettings}
+                            {translations.updateInSettings}
+                        {:else}
+                            {translations.manualUpdateDescription}
+                        {/if}
+                    </p>
                     {#if updateFailed}
                         <p class="setup__update-text" role="alert">{translations.updateFailed}</p>
                     {/if}

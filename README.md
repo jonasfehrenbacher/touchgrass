@@ -48,7 +48,11 @@ Download `SHA256SUMS` from the same release as your package and put both files i
 
 **Settings → General → Updates** shows the installed version and update status. Turn on **Check for updates automatically** and save. touchgrass checks at launch and then daily until it finds an update. The status shows whether you’re up to date, a newer version is available, or the check couldn’t finish.
 
-On the update-capable Linux AppImage, choose **Install and restart** on the setup screen between workdays. touchgrass verifies the signed update before installing. For Debian, RPM, and Windows packages, use the package manager or download source you originally used.
+On Windows, if you downloaded `setup.exe` directly from GitHub Releases, choose **Yes** when the installer asks where you got it. When a newer version is available, choose **Install update** under **Settings → General → Updates**. touchgrass downloads and verifies the update before opening the installer. Your saved settings and workday carry over. If the download or verification fails, choose **Retry update**.
+
+Existing standalone Windows users can run the new GitHub installer once to confirm their installation source. If you installed through a package manager or the installation source is unknown, the app shows the available version and directs you to your original source. Debian and RPM users should also update through their original source.
+
+On the update-capable Linux AppImage, choose **Install and restart** on the setup screen between workdays. touchgrass verifies the signed update before installing.
 
 ## Make it yours
 

@@ -94,7 +94,7 @@
     let updateInterval: number | null = null;
     let checkingForUpdate = false;
     let updateVersion: string | null = null;
-    let canInstallUpdate = false;
+    let updateInstallMethod: UpdateInfo["installMethod"] = "manual";
     let installingUpdate = false;
     let updateFailed = false;
 
@@ -324,7 +324,7 @@
             const info = await invoke<UpdateInfo>("check_for_update");
             if (updateInterval !== null) {
                 updateVersion = info.check.status === "available" ? info.check.version : null;
-                canInstallUpdate = info.canInstall;
+                updateInstallMethod = info.installMethod;
             }
         } catch (error) {
             void Logger.warn("updates", "Update check failed.", error);
@@ -334,7 +334,7 @@
     }
 
     async function installUpdate(): Promise<void> {
-        if (!updateVersion || !canInstallUpdate || startingWorkday || installingUpdate || renderState.status !== "setup") return;
+        if (!updateVersion || updateInstallMethod !== "appImage" || startingWorkday || installingUpdate || renderState.status !== "setup") return;
         installingUpdate = true;
         updateFailed = false;
         try {
@@ -584,7 +584,8 @@
         }}
         onClose={installingUpdate ? undefined : closeApp}
         onOpenSettings={openSettings}
-        onInstallUpdate={canInstallUpdate ? installUpdate : undefined}
+        onInstallUpdate={updateInstallMethod === "appImage" ? installUpdate : undefined}
+        updateInSettings={updateInstallMethod === "windows"}
         onPostponeUpdate={() => {
             updateVersion = null;
             updateFailed = false;

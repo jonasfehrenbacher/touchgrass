@@ -1,12 +1,10 @@
 # Version Bump
 
-Set the next release version with one command from the repository root.
+If the release version has changed, update the version metadata and commit the changes before tagging. The tag must match the committed version.
 
 ```bash
 npm run version:bump -- 1.4.2
 ```
-
-The command updates the app version in `package.json`, `package-lock.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, and `src-tauri/tauri.conf.json`. Review and commit the metadata changes before tagging.
 
 The release build should produce artifacts with the new version in the filename:
 
@@ -15,26 +13,33 @@ The release build should produce artifacts with the new version in the filename:
 - `touchgrass-1.4.2-1.x86_64.rpm`
 - `touchgrass_1.4.2_amd64.deb`
 
-## Publish a Release
-
-Before publishing the first AppImage with in-app updates, generate a Tauri updater signing key outside the repository. Keep a secure backup of the private key and its password. Use the same key for future updates so existing installations can verify them.
-
-```bash
-npm run tauri -- signer generate --write-keys ~/.tauri/touchgrass.key
-```
-
-In the GitHub repository’s **Settings → Secrets and variables → Actions**, add the contents of `touchgrass.key.pub` as the repository variable `TOUCHGRASS_UPDATER_PUBLIC_KEY`. Add the contents of `touchgrass.key` as the repository secret `TAURI_SIGNING_PRIVATE_KEY`. Add `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` as a repository secret if you set a password.
-
-After committing the version bump, create and push a tag using the same version.
+Create and push the matching tag. GitHub Actions builds and publishes the release.
 
 ```bash
 git tag 1.4.2
 git push origin 1.4.2
 ```
 
-The **Release packages** workflow checks the tag against the version files and builds the Windows installer and Linux packages. It signs the AppImage and verifies the signature against the public key. It uploads the four packages, the updater’s `latest.json`, and `SHA256SUMS` to a draft for that tag. It verifies GitHub's SHA-256 digest for each upload before publishing. If a build, upload, or verification fails, check the job log in **Actions** and rerun the failed jobs after resolving the cause. The workflow reuses an existing draft for the tag.
+## Repository secret key
 
-## Build Release Artifacts Locally
+The AppImage and Windows installer share the existing Tauri updater signing key. If you are setting up release signing for the first time, generate the key. 
+
+Execute the following command inside the touchgrass project:
+
+```bash
+mkdir -p ~/.tauri
+npm run tauri -- signer generate --write-keys ~/.tauri/touchgrass.key
+```
+
+Add this entzries to Github:
+
+| Where | Name | Value |
+|---|---|---|
+| **Secrets → New repository secret** | `TAURI_SIGNING_PRIVATE_KEY` | Contents of `~/.tauri/touchgrass.key` |
+| **Secrets → New repository secret** | `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | The password you chose, if any |
+| **Variables → New repository variable** | `TOUCHGRASS_UPDATER_PUBLIC_KEY` | Contents of `~/.tauri/touchgrass.key.pub` |
+
+## Build Release Artifacts Manually (not recommended)
 
 Build the Linux desktop packages:
 

@@ -361,7 +361,7 @@ pub fn run() {
             }
 
             DesktopIntegration::apply(app);
-            #[cfg(target_os = "linux")]
+            #[cfg(any(target_os = "linux", target_os = "windows"))]
             if let Err(error) = updates::setup(app) {
                 DesktopIntegration::log(
                     app.handle(),

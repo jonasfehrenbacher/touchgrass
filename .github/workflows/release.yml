@@ -81,7 +81,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libxdo-dev libssl-dev \
-            libayatana-appindicator3-dev librsvg2-dev minisign patchelf xdg-utils
+            libayatana-appindicator3-dev librsvg2-dev patchelf xdg-utils
 
       - name: Fetch AppImage runtime
         if: runner.os == 'Linux'
@@ -95,12 +95,7 @@ jobs:
       - name: Install frontend dependencies
         run: npm ci
 
-      - name: Build Windows installer
-        if: runner.os == 'Windows'
-        run: npm run tauri -- build --ci -- --locked
-
-      - name: Build Linux packages and sign the AppImage update
-        if: runner.os == 'Linux'
+      - name: Build packages and sign updater artifacts
         env:
           UPDATER_PUBLIC_KEY: ${{ vars.TOUCHGRASS_UPDATER_PUBLIC_KEY }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
@@ -114,10 +109,6 @@ jobs:
             --arg endpoint "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/latest/download/latest.json" \
             '{bundle: {createUpdaterArtifacts: true}, plugins: {updater: {pubkey: $key, endpoints: [$endpoint], requireSignedVersion: true}}}')
           npm run tauri -- build --ci --config "$updater_config" -- --locked
-          appimage="src-tauri/target/release/bundle/appimage/touchgrass_${GITHUB_REF_NAME}_amd64.AppImage"
-          printf '%s' "$UPDATER_PUBLIC_KEY" | base64 --decode > "$RUNNER_TEMP/updater.pub"
-          base64 --decode "$appimage.sig" > "$RUNNER_TEMP/updater.sig"
-          minisign -Vm "$appimage" -p "$RUNNER_TEMP/updater.pub" -x "$RUNNER_TEMP/updater.sig"
 
       - name: Collect packages
         run: |
@@ -125,7 +116,8 @@ jobs:
           bundle=src-tauri/target/release/bundle
           mkdir release-packages
           if [[ "$RUNNER_OS" == Windows ]]; then
-            cp "$bundle/nsis/touchgrass_${version}_x64-setup.exe" release-packages/
+            installer="$bundle/nsis/touchgrass_${version}_x64-setup.exe"
+            cp "$installer" "$installer.sig" release-packages/
           else
             appimage="$bundle/appimage/touchgrass_${version}_amd64.AppImage"
             cp "$appimage" "$appimage.sig" \
@@ -154,6 +146,23 @@ jobs:
           merge-multiple: true
           path: release-packages
 
+      - name: Verify updater signatures and signed versions
+        working-directory: release-packages
+        env:
+          UPDATER_PUBLIC_KEY: ${{ vars.TOUCHGRASS_UPDATER_PUBLIC_KEY }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y minisign
+          printf '%s' "$UPDATER_PUBLIC_KEY" | base64 --decode > "$RUNNER_TEMP/updater.pub"
+          for asset in "touchgrass_${GITHUB_REF_NAME}_amd64.AppImage" "touchgrass_${GITHUB_REF_NAME}_x64-setup.exe"; do
+            base64 --decode "$asset.sig" > "$RUNNER_TEMP/updater.sig"
+            minisign -Vm "$asset" -p "$RUNNER_TEMP/updater.pub" -x "$RUNNER_TEMP/updater.sig"
+            if ! sed -n '3s/^trusted comment: //p' "$RUNNER_TEMP/updater.sig" | tr '\t' '\n' | grep -Fx "version:$GITHUB_REF_NAME"; then
+              echo "The signed version of $asset does not match $GITHUB_REF_NAME." >&2
+              exit 1
+            fi
+          done
+
       - name: Upload, verify, and publish release assets
         working-directory: release-packages
         env:
@@ -162,8 +171,9 @@ jobs:
         run: |
           tag="$GITHUB_REF_NAME"
           appimage="touchgrass_${tag}_amd64.AppImage"
+          installer="touchgrass_${tag}_x64-setup.exe"
           packages=(
-            "touchgrass_${tag}_x64-setup.exe"
+            "$installer"
             "$appimage"
             "touchgrass_${tag}_amd64.deb"
             "touchgrass-${tag}-1.x86_64.rpm"
@@ -187,14 +197,14 @@ jobs:
           fi
 
           if [[ "$is_draft" == true ]]; then
-            if [[ ! -s "$appimage.sig" ]]; then
-              echo 'Missing the AppImage update signature.' >&2
-              exit 1
-            fi
+            release_url="$GITHUB_SERVER_URL/$GH_REPO/releases/download/$tag"
             jq -n --arg version "$tag" \
-              --arg url "$GITHUB_SERVER_URL/$GH_REPO/releases/download/$tag/$appimage" \
-              --arg signature "$(<"$appimage.sig")" \
-              '{version: $version, platforms: {"linux-x86_64": {url: $url, signature: $signature}}}' > latest.json
+              --arg linux_url "$release_url/$appimage" --arg linux_signature "$(<"$appimage.sig")" \
+              --arg windows_url "$release_url/$installer" --arg windows_signature "$(<"$installer.sig")" \
+              '{version: $version, platforms: {
+                "linux-x86_64": {url: $linux_url, signature: $linux_signature},
+                "windows-x86_64": {url: $windows_url, signature: $windows_signature}
+              }}' > latest.json
             sha256sum -- "${packages[@]}" latest.json > SHA256SUMS
             gh release upload "$tag" "${packages[@]}" latest.json SHA256SUMS --clobber
           else
