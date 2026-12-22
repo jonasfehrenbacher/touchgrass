@@ -33,10 +33,11 @@
     export let onPostponeUpdate: (() => void) | undefined = undefined;
 
     type StartMode = "current" | "custom";
+    const durationUnits = ["hours", "minutes", "seconds"] as const;
 
     let mode: StartMode = startTime ? "custom" : "current";
     let draftCustomTime = startTime || SetupInputParser.formatClockTime(new Date());
-    let draftDuration = duration;
+    let draftDuration = durationFields(duration);
     let guideToggle: HTMLButtonElement;
 
     // Props arrive asynchronously (config-derived defaults load after mount), so
@@ -53,7 +54,7 @@
 
     $: if (duration !== lastDuration) {
         lastDuration = duration;
-        draftDuration = duration;
+        draftDuration = durationFields(duration);
     }
 
     // Live clock so the "current time" end preview stays accurate while the window
@@ -67,7 +68,13 @@
     }, 1000);
     onDestroy(() => clearInterval(clock));
 
-    $: endPreview = computeEndPreview(mode, draftCustomTime, draftDuration, now);
+    $: durationText = durationUnits.map((unit) => String(draftDuration[unit] ?? 0).padStart(2, "0")).join(":");
+    $: endPreview = computeEndPreview(mode, draftCustomTime, durationText, now);
+
+    function durationFields(value: string): Record<(typeof durationUnits)[number], number | undefined> {
+        const [hours, minutes, seconds] = value ? value.split(":").map(Number) : [];
+        return { hours, minutes, seconds };
+    }
 
     function computeEndPreview(
         startMode: StartMode,
@@ -97,7 +104,7 @@
     }
 
     function startWorkday(): void {
-        onStart?.({ startTime: mode === "current" ? "" : draftCustomTime, duration: draftDuration });
+        onStart?.({ startTime: mode === "current" ? "" : draftCustomTime, duration: durationText });
     }
 
     async function toggleWalkthrough(): Promise<void> {
@@ -159,15 +166,8 @@
                 <p class="setup__summary">{translations.dayOff}</p>
             {/if}
             <div class="setup__field">
-                <span class="setup__label-row">
-                    <span class="setup__label">{translations.startTimeLabel}</span>
-                    <Tooltip
-                        id="setup-start-time-tooltip"
-                        label={translations.startTimeTooltipLabel}
-                        text={translations.startTimeTooltip}
-                    />
-                </span>
-                <div class="setup__segment" role="radiogroup" aria-label={translations.startTimeGroupLabel}>
+                <span id="setup-start-time-label" class="setup__label">{translations.startTimeLabel}</span>
+                <div class="setup__segment" role="radiogroup" aria-labelledby="setup-start-time-label">
                     <button
                         type="button"
                         class="setup__segment-option"
@@ -188,24 +188,32 @@
                         disabled={disabled}
                         onclick={() => (mode = "custom")}
                     >
-                        {translations.customTimeOption}
+                        {translations.chooseStartTime}
                     </button>
                 </div>
                 {#if mode === "custom"}
+                    <label class="setup__label" for="setup-chosen-start-time">{translations.chosenStartTime}</label>
                     <input
+                        id="setup-chosen-start-time"
                         class="setup__input"
                         type="time"
                         bind:value={draftCustomTime}
-                        aria-label={translations.customStartTimeLabel}
+                        aria-describedby="setup-chosen-start-hint"
                         required
                         disabled={disabled}
                     />
+                    <p id="setup-chosen-start-hint" class="setup__hint">{translations.chosenStartTimeHelp}</p>
                 {/if}
             </div>
 
-            <div class="setup__field">
+            <div
+                class="setup__field"
+                role="group"
+                aria-labelledby="setup-work-duration-label"
+                aria-describedby={showWalkthrough ? "setup-duration-hint" : undefined}
+            >
                 <span class="setup__label-row">
-                    <label class="setup__label" for="setup-work-duration-input">{translations.workDurationLabel}</label>
+                    <span id="setup-work-duration-label" class="setup__label">{translations.workDurationLabel}</span>
                     {#if !showWalkthrough}
                         <Tooltip
                             id="setup-work-duration-tooltip"
@@ -214,17 +222,23 @@
                         />
                     {/if}
                 </span>
-                <input
-                    id="setup-work-duration-input"
-                    class="setup__input"
-                    type="text"
-                    bind:value={draftDuration}
-                    placeholder="HH:MM"
-                    inputmode="numeric"
-                    aria-describedby={showWalkthrough ? "setup-duration-hint" : undefined}
-                    disabled={disabled}
-                    required
-                />
+                <div class="setup__duration-fields">
+                    {#each durationUnits as unit}
+                        <label class="setup__duration-unit">
+                            {translations.durationUnits[unit]}
+                            <input
+                                class="setup__input setup__input--duration"
+                                type="number"
+                                min="0"
+                                max={unit === "hours" ? undefined : 59}
+                                inputmode="numeric"
+                                placeholder="0"
+                                bind:value={draftDuration[unit]}
+                                {disabled}
+                            />
+                        </label>
+                    {/each}
+                </div>
                 {#if showWalkthrough}
                     <p id="setup-duration-hint" class="setup__hint">{translations.workDurationHelp}</p>
                 {/if}
@@ -503,6 +517,30 @@
         width: fit-content;
     }
 
+    .setup__duration-fields {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+    }
+
+    .setup__duration-unit {
+        display: grid;
+        gap: 4px;
+        color: var(--setup-muted-text-color);
+        font-size: 0.8rem;
+    }
+
+    .setup__input--duration {
+        appearance: textfield;
+        font-size: 1rem;
+    }
+
+    .setup__input--duration::-webkit-inner-spin-button,
+    .setup__input--duration::-webkit-outer-spin-button {
+        appearance: none;
+        margin: 0;
+    }
+
     .setup__input {
         width: 100%;
         border: 1px solid var(--setup-border-color);
@@ -515,7 +553,7 @@
 
     .setup__segment {
         display: grid;
-        grid-template-columns: 1fr 1fr;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 6px;
         padding: 4px;
         border: 1px solid var(--setup-border-color);
@@ -528,7 +566,8 @@
         border-radius: 4px;
         background: transparent;
         color: var(--setup-muted-text-color);
-        padding: 8px 10px;
+        padding: 8px 4px;
+        font-size: 0.86rem;
         font-weight: 600;
         cursor: pointer;
         transition: background-color 0.15s ease, color 0.15s ease;
