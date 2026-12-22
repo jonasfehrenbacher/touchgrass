@@ -76,31 +76,23 @@
         duration: durationUnits.map((unit) => String(draftDuration[unit] ?? 0).padStart(2, "0")).join(":"),
     };
     $: startPreview = mode === "custom" && draftCustomTime === "" ? null : previewStart(startInput, now);
-    $: endPreview = startPreview ? formatEndPreview(startPreview, translations.dateLocale) : "";
-    $: startNotice = formatStartNotice(startPreview, translations);
+    $: finishDate = startPreview ? formatFinishDate(startPreview, translations.dateLocale) : "";
+    $: scheduledTime = startPreview?.status === "waitingForStart" ? clockFormatter.format(startPreview.startTime) : "";
+    $: startsInOvertime = startPreview?.status === "overtime";
 
     function durationFields(value: string): Record<(typeof durationUnits)[number], number | undefined> {
         const [hours, minutes, seconds] = value ? value.split(":").map(Number) : [];
         return { hours, minutes, seconds };
     }
 
-    function formatEndPreview({ startTime, endTime }: WorkdayStartPreview, dateLocale: string): string {
+    function formatFinishDate({ startTime, endTime }: WorkdayStartPreview, dateLocale: string): string {
         const crossesMidnight =
             startTime.getFullYear() !== endTime.getFullYear() ||
             startTime.getMonth() !== endTime.getMonth() ||
             startTime.getDate() !== endTime.getDate();
-        const suffix = crossesMidnight
-            ? ` (${endTime.toLocaleDateString(dateLocale, { month: "short", day: "numeric" })})`
+        return crossesMidnight
+            ? endTime.toLocaleDateString(dateLocale, { month: "short", day: "numeric" })
             : "";
-
-        return `${clockFormatter.format(endTime)}${suffix}`;
-    }
-
-    function formatStartNotice(preview: WorkdayStartPreview | null, labels: AppTranslations["setup"]): string {
-        if (preview?.status === "waitingForStart") {
-            return labels.scheduledStartNotice.replace("{time}", clockFormatter.format(preview.startTime));
-        }
-        return preview?.status === "overtime" ? labels.overtimeStartNotice : "";
     }
 
     async function toggleWalkthrough(): Promise<void> {
@@ -245,15 +237,28 @@
                 {/if}
             </div>
 
-            {#if endPreview || startNotice}
-                <div class="setup__preview">
-                    {#if startNotice}
-                        <p id="setup-start-notice" class="setup__hint">{startNotice}</p>
+            {#if startPreview}
+                <dl class="setup__preview">
+                    {#if scheduledTime}
+                        <div id="setup-start-notice" class="setup__preview-row">
+                            <dt>{translations.scheduledStart}</dt>
+                            <dd class="setup__preview-value">
+                                <span class="setup__preview-date">{translations.today}</span>
+                                <span class="setup__preview-time">{scheduledTime}</span>
+                            </dd>
+                        </div>
                     {/if}
-                    {#if endPreview}
-                        <p class="setup__summary">{translations.sessionEndsAt} <strong>{endPreview}</strong></p>
-                    {/if}
-                </div>
+                    <div class="setup__preview-row">
+                        <dt>{translations.sessionEnds}</dt>
+                        <dd class="setup__preview-value">
+                            {#if finishDate}<span class="setup__preview-date">{finishDate}</span>{/if}
+                            <span class="setup__preview-time">{clockFormatter.format(startPreview.endTime)}</span>
+                        </dd>
+                    </div>
+                </dl>
+                {#if startsInOvertime}
+                    <p id="setup-start-notice" class="setup__hint">{translations.overtimeStartNotice}</p>
+                {/if}
             {/if}
         </div>
 
@@ -264,7 +269,7 @@
             <button
                 class="setup__button setup__button--start"
                 type="submit"
-                aria-describedby={startNotice ? "setup-start-notice" : undefined}
+                aria-describedby={scheduledTime || startsInOvertime ? "setup-start-notice" : undefined}
                 {disabled}
             >
                 {translations.startButton}
@@ -598,18 +603,41 @@
 
     .setup__preview {
         display: grid;
-        gap: 4px;
+        gap: 5px;
+        margin: 0;
+        color: var(--setup-muted-text-color);
+        font-size: 0.84rem;
+    }
+
+    .setup__preview-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 8px;
+    }
+
+    .setup__preview-value {
+        display: flex;
+        align-items: baseline;
+        gap: 7px;
+        margin: 0;
+        white-space: nowrap;
+    }
+
+    .setup__preview-date {
+        font-size: 0.78rem;
+    }
+
+    .setup__preview-time {
+        color: var(--setup-text-color);
+        font-weight: 650;
+        font-variant-numeric: tabular-nums;
     }
 
     .setup__summary {
         margin: 0;
         color: var(--setup-muted-text-color);
         font-size: 0.84rem;
-    }
-
-    .setup__summary strong {
-        color: var(--setup-text-color);
-        font-variant-numeric: tabular-nums;
     }
 
     .setup__input:focus {
