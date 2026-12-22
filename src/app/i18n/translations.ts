@@ -33,7 +33,7 @@ const en = {
         durationUnits: { hours: "Hours", minutes: "Minutes", seconds: "Seconds" },
         validation: {
             startTime: "Choose a valid start time.",
-            hours: "Enter a whole number of hours, 0 or more.",
+            hours: "Enter a whole number from 0 to {maxHours}.",
             minutesOrSeconds: "Enter a whole number from 0 to 59.",
             positiveDuration: "Enter a work duration greater than zero.",
             duration: "Enter a valid work duration.",
@@ -234,7 +234,7 @@ const de: AppTranslations = {
         durationUnits: { hours: "Stunden", minutes: "Minuten", seconds: "Sekunden" },
         validation: {
             startTime: "Wähle eine gültige Startzeit.",
-            hours: "Gib eine ganze Stundenzahl ab 0 ein.",
+            hours: "Gib eine ganze Stundenzahl von 0 bis {maxHours} ein.",
             minutesOrSeconds: "Gib eine ganze Zahl von 0 bis 59 ein.",
             positiveDuration: "Gib eine Arbeitsdauer ein, die größer als null ist.",
             duration: "Gib eine gültige Arbeitsdauer ein.",

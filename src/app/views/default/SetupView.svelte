@@ -35,15 +35,17 @@
     export let onPostponeUpdate: (() => void) | undefined = undefined;
 
     type StartMode = "current" | "custom";
-    type ValidationReason = keyof AppTranslations["setup"]["validation"];
+    type DurationErrorReason = Exclude<keyof AppTranslations["setup"]["validation"], "startTime">;
     const durationUnits = ["hours", "minutes", "seconds"] as const;
+    const maxHours = 24;
     const clockFormatter = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
 
     let mode: StartMode = startTime ? "custom" : "current";
     let draftCustomTime = startTime || SetupInputParser.formatClockTime(new Date());
     let draftDuration = durationFields(duration);
     let guideToggle: HTMLButtonElement;
-    let validation: { field: string; reason: ValidationReason } | null = null;
+    let invalidStartTime = false;
+    let durationValidation: { field: string; reason: DurationErrorReason } | null = null;
 
     // Props arrive asynchronously (config-derived defaults load after mount), so
     // re-seed the drafts whenever an incoming value changes. Tracking the last
@@ -55,11 +57,13 @@
         lastStartTime = startTime;
         mode = startTime ? "custom" : "current";
         draftCustomTime = startTime || SetupInputParser.formatClockTime(new Date());
+        invalidStartTime = false;
     }
 
     $: if (duration !== lastDuration) {
         lastDuration = duration;
         draftDuration = durationFields(duration);
+        durationValidation = null;
     }
 
     // Live clock so the "current time" end preview stays accurate while the window
@@ -81,8 +85,10 @@
     $: finishDate = startPreview ? formatFinishDate(startPreview, translations.dateLocale) : "";
     $: scheduledTime = startPreview?.status === "waitingForStart" ? clockFormatter.format(startPreview.startTime) : "";
     $: startsInOvertime = startPreview?.status === "overtime";
-    $: startError = validation?.field === "startTime" ? translations.validation[validation.reason] : "";
-    $: durationError = validation && validation.field !== "startTime" ? translations.validation[validation.reason] : "";
+    $: startError = invalidStartTime ? translations.validation.startTime : "";
+    $: durationError = durationValidation
+        ? translations.validation[durationValidation.reason].replace("{maxHours}", String(maxHours))
+        : "";
 
     function durationFields(value: string): Record<(typeof durationUnits)[number], number | undefined> {
         const [hours, minutes, seconds] = value ? value.split(":").map(Number) : [];
@@ -99,8 +105,27 @@
             : "";
     }
 
-    async function showValidation(input: HTMLInputElement, reason: ValidationReason): Promise<void> {
-        validation = { field: input.name, reason };
+    function validateDuration(form: HTMLFormElement): HTMLInputElement | null {
+        const inputs = Array.from(form.querySelectorAll<HTMLInputElement>(".setup__input--duration"));
+        const invalidInput = inputs.find((input) => !input.validity.valid);
+        if (invalidInput) {
+            durationValidation = {
+                field: invalidInput.name,
+                reason: invalidInput.name === "hours" ? "hours" : "minutesOrSeconds",
+            };
+            return invalidInput;
+        }
+
+        if (inputs.every((input) => input.value === "" || input.valueAsNumber === 0)) {
+            durationValidation = { field: "hours", reason: "positiveDuration" };
+            return inputs[0];
+        }
+
+        durationValidation = null;
+        return null;
+    }
+
+    async function focusInvalidInput(input: HTMLInputElement): Promise<void> {
         await tick();
         input.focus();
     }
@@ -110,33 +135,27 @@
         if (disabled) return;
 
         const form = event.currentTarget as HTMLFormElement;
-        const invalidInput = form.querySelector<HTMLInputElement>("input:invalid");
+        const invalidTimeInput = form.querySelector<HTMLInputElement>("#setup-chosen-start-time:invalid");
+        invalidStartTime = invalidTimeInput !== null;
+        const invalidDurationInput = validateDuration(form);
+        const invalidInput = invalidTimeInput ?? invalidDurationInput;
         if (invalidInput) {
-            const reason = invalidInput.name === "startTime" ? "startTime"
-                : invalidInput.name === "hours" ? "hours" : "minutesOrSeconds";
-            void showValidation(invalidInput, reason);
+            void focusInvalidInput(invalidInput);
             return;
         }
 
         if (!previewStart(startInput, new Date())) {
             const hours = form.elements.namedItem("hours") as HTMLInputElement;
-            const emptyDuration = durationUnits.every((unit) => !draftDuration[unit]);
-            void showValidation(hours, emptyDuration ? "positiveDuration" : "duration");
+            durationValidation = { field: "hours", reason: "duration" };
+            void focusInvalidInput(hours);
             return;
         }
 
-        validation = null;
         onStart?.(startInput);
     }
 
     function clearStartError(): void {
-        if (validation?.field === "startTime") validation = null;
-    }
-
-    function clearDurationError(unit: (typeof durationUnits)[number]): void {
-        if (validation?.field === unit || validation?.reason === "positiveDuration" || validation?.reason === "duration") {
-            validation = null;
-        }
+        invalidStartTime = false;
     }
 
     async function toggleWalkthrough(): Promise<void> {
@@ -279,7 +298,7 @@
                         <label
                             class="setup__duration-unit"
                             class:setup__duration-unit--divided={unit !== "hours"}
-                            class:setup__duration-unit--invalid={validation?.field === unit}
+                            class:setup__duration-unit--invalid={durationValidation?.field === unit}
                         >
                             {translations.durationUnits[unit]}
                             <input
@@ -288,13 +307,15 @@
                                 type="number"
                                 name={unit}
                                 min="0"
-                                max={unit === "hours" ? undefined : 59}
+                                max={unit === "hours" ? maxHours : 59}
                                 inputmode="numeric"
                                 placeholder="0"
                                 bind:value={draftDuration[unit]}
-                                aria-invalid={validation?.field === unit ? true : undefined}
-                                aria-describedby={validation?.field === unit ? "setup-duration-error" : undefined}
-                                oninput={() => clearDurationError(unit)}
+                                aria-invalid={durationValidation?.field === unit ? true : undefined}
+                                aria-describedby={durationValidation?.field === unit ? "setup-duration-error" : undefined}
+                                oninput={(event) => {
+                                    if (event.currentTarget.form) validateDuration(event.currentTarget.form);
+                                }}
                                 {disabled}
                             />
                         </label>
