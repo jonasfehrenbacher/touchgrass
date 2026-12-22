@@ -21,6 +21,12 @@ export interface WorkdayStartInput {
     duration: string;
 }
 
+export interface WorkdayStartPreview {
+    startTime: Date;
+    endTime: Date;
+    status: "waitingForStart" | "running" | "overtime";
+}
+
 /**
  * View-ready state for the default views. It contains text and colors, but no DOM,
  * component, or platform behavior.
@@ -682,12 +688,26 @@ export class WorkdaySession
     }
 
     /**
+     * Predicts the timer state for the current setup without starting or saving a workday.
+     */
+    previewStart(input: WorkdayStartInput, now: Date): WorkdayStartPreview | null {
+        const { startTime, durationSeconds } = this.readStartInput(input, now);
+        if (!startTime || durationSeconds === null) return null;
+
+        const workday = Workday.start(startTime, Duration.seconds(durationSeconds));
+        const endTime = workday.endTime;
+        if (!Number.isFinite(endTime.getTime())) return null;
+
+        const timer = new WorkdayTimer(workday, this.ctx.config.state.timer);
+        const status = !timer.hasStarted(now) ? "waitingForStart" : timer.hasEnded(now) ? "overtime" : "running";
+        return { startTime, endTime, status };
+    }
+
+    /**
      * Validates setup strings, starts a workday, persists it, and enters running state.
      */
     async start(input: WorkdayStartInput, now = new Date()): Promise<WorkdaySessionRenderState> {
-        const useCurrentTime = input.startTime.trim() === "";
-        const startTime = useCurrentTime ? now : SetupInputParser.parseStartTime(input.startTime, now);
-        const durationSeconds = SetupInputParser.parseDurationSeconds(input.duration);
+        const { startTime, durationSeconds } = this.readStartInput(input, now);
 
         if (!startTime) {
             this.ctx.setupError = this.ctx.translations.invalidStartTime;
@@ -706,6 +726,13 @@ export class WorkdaySession
         this.machine.send(this.ctx.isBeforeWorkdayStart(now) ? "startWaiting" : "start", now);
 
         return this.tick(now);
+    }
+
+    private readStartInput(input: WorkdayStartInput, now: Date) {
+        return {
+            startTime: input.startTime.trim() === "" ? now : SetupInputParser.parseStartTime(input.startTime, now),
+            durationSeconds: SetupInputParser.parseDurationSeconds(input.duration),
+        };
     }
 
     /**

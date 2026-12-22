@@ -634,6 +634,7 @@
         updating={installingUpdate}
         {updateFailed}
         onStart={startWorkday}
+        previewStart={(input, now) => session?.previewStart(input, now) ?? null}
         onDateChange={(now) => {
             if (session) renderState = session.tick(now);
         }}

@@ -1,6 +1,7 @@
 <script lang="ts">
     import { onDestroy, tick } from "svelte";
     import { WindowPresenter } from "../../desktop/WindowPresenter";
+    import type { WorkdayStartInput, WorkdayStartPreview } from "../../modules/workday";
     import { SetupInputParser } from "../../modules/workday/SetupInputParser";
     import GrassIcon from "../../components/GrassIcon.svelte";
     import Tooltip from "./Tooltip.svelte";
@@ -23,7 +24,8 @@
     export let milkyGlass = false;
     export let translations: AppTranslations["setup"] = appTranslations.en.setup;
     export let showWalkthrough = false;
-    export let onStart: ((input: { startTime: string; duration: string }) => void) | undefined = undefined;
+    export let onStart: ((input: WorkdayStartInput) => void) | undefined = undefined;
+    export let previewStart: (input: WorkdayStartInput, now: Date) => WorkdayStartPreview | null;
     export let onDateChange: ((now: Date) => void) | undefined = undefined;
     export let onClose: (() => void) | undefined = undefined;
     export let onOpenSettings: (() => void) | undefined = undefined;
@@ -34,6 +36,7 @@
 
     type StartMode = "current" | "custom";
     const durationUnits = ["hours", "minutes", "seconds"] as const;
+    const clockFormatter = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
 
     let mode: StartMode = startTime ? "custom" : "current";
     let draftCustomTime = startTime || SetupInputParser.formatClockTime(new Date());
@@ -68,43 +71,36 @@
     }, 1000);
     onDestroy(() => clearInterval(clock));
 
-    $: durationText = durationUnits.map((unit) => String(draftDuration[unit] ?? 0).padStart(2, "0")).join(":");
-    $: endPreview = computeEndPreview(mode, draftCustomTime, durationText, now);
+    $: startInput = {
+        startTime: mode === "current" ? "" : draftCustomTime,
+        duration: durationUnits.map((unit) => String(draftDuration[unit] ?? 0).padStart(2, "0")).join(":"),
+    };
+    $: startPreview = mode === "custom" && draftCustomTime === "" ? null : previewStart(startInput, now);
+    $: endPreview = startPreview ? formatEndPreview(startPreview, translations.dateLocale) : "";
+    $: startNotice = formatStartNotice(startPreview, translations);
 
     function durationFields(value: string): Record<(typeof durationUnits)[number], number | undefined> {
         const [hours, minutes, seconds] = value ? value.split(":").map(Number) : [];
         return { hours, minutes, seconds };
     }
 
-    function computeEndPreview(
-        startMode: StartMode,
-        customTime: string,
-        durationText: string,
-        currentTime: Date,
-    ): string {
-        const durationSeconds = SetupInputParser.parseDurationSeconds(durationText);
-        const start = startMode === "current"
-            ? currentTime
-            : SetupInputParser.parseStartTime(customTime, currentTime);
-
-        if (durationSeconds === null || !start) {
-            return "";
-        }
-
-        const end = new Date(start.getTime() + durationSeconds * 1000);
+    function formatEndPreview({ startTime, endTime }: WorkdayStartPreview, dateLocale: string): string {
         const crossesMidnight =
-            start.getFullYear() !== end.getFullYear() ||
-            start.getMonth() !== end.getMonth() ||
-            start.getDate() !== end.getDate();
+            startTime.getFullYear() !== endTime.getFullYear() ||
+            startTime.getMonth() !== endTime.getMonth() ||
+            startTime.getDate() !== endTime.getDate();
         const suffix = crossesMidnight
-            ? ` (${end.toLocaleDateString(translations.dateLocale, { month: "short", day: "numeric" })})`
+            ? ` (${endTime.toLocaleDateString(dateLocale, { month: "short", day: "numeric" })})`
             : "";
 
-        return `${SetupInputParser.formatClockTime(end)}${suffix}`;
+        return `${clockFormatter.format(endTime)}${suffix}`;
     }
 
-    function startWorkday(): void {
-        onStart?.({ startTime: mode === "current" ? "" : draftCustomTime, duration: durationText });
+    function formatStartNotice(preview: WorkdayStartPreview | null, labels: AppTranslations["setup"]): string {
+        if (preview?.status === "waitingForStart") {
+            return labels.scheduledStartNotice.replace("{time}", clockFormatter.format(preview.startTime));
+        }
+        return preview?.status === "overtime" ? labels.overtimeStartNotice : "";
     }
 
     async function toggleWalkthrough(): Promise<void> {
@@ -120,10 +116,7 @@
 
 <main class="setup" data-tauri-drag-region="deep">
     {#snippet setupFields()}
-        <h1 id="setup-title" class="setup__title" class:setup__title--guided={showWalkthrough}>{translations.title}</h1>
-        {#if !showWalkthrough}
-            <p class="setup__description">{translations.description}</p>
-        {/if}
+        <h1 id="setup-title" class="setup__title">{translations.title}</h1>
 
         {#if error}
             <p class="setup__error">{error}</p>
@@ -166,7 +159,16 @@
                 <p class="setup__summary">{translations.dayOff}</p>
             {/if}
             <div class="setup__field">
-                <span id="setup-start-time-label" class="setup__label">{translations.startTimeLabel}</span>
+                <span class="setup__label-row">
+                    <span id="setup-start-time-label" class="setup__label">{translations.startTimeLabel}</span>
+                    {#if mode === "custom"}
+                        <Tooltip
+                            id="setup-chosen-start-hint"
+                            label={translations.startTimeHelpLabel}
+                            text={translations.chosenStartTimeHelp}
+                        />
+                    {/if}
+                </span>
                 <div class="setup__segment" role="radiogroup" aria-labelledby="setup-start-time-label">
                     <button
                         type="button"
@@ -192,17 +194,16 @@
                     </button>
                 </div>
                 {#if mode === "custom"}
-                    <label class="setup__label" for="setup-chosen-start-time">{translations.chosenStartTime}</label>
                     <input
                         id="setup-chosen-start-time"
                         class="setup__input"
                         type="time"
                         bind:value={draftCustomTime}
+                        aria-label={translations.chosenStartTime}
                         aria-describedby="setup-chosen-start-hint"
                         required
                         disabled={disabled}
                     />
-                    <p id="setup-chosen-start-hint" class="setup__hint">{translations.chosenStartTimeHelp}</p>
                 {/if}
             </div>
 
@@ -224,7 +225,7 @@
                 </span>
                 <div class="setup__duration-fields">
                     {#each durationUnits as unit}
-                        <label class="setup__duration-unit">
+                        <label class="setup__duration-unit" class:setup__duration-unit--divided={unit !== "hours"}>
                             {translations.durationUnits[unit]}
                             <input
                                 class="setup__input setup__input--duration"
@@ -244,16 +245,30 @@
                 {/if}
             </div>
 
-            {#if endPreview}
-                <p class="setup__summary">{translations.sessionEndsAt} <strong>{endPreview}</strong></p>
+            {#if endPreview || startNotice}
+                <div class="setup__preview">
+                    {#if startNotice}
+                        <p id="setup-start-notice" class="setup__hint">{startNotice}</p>
+                    {/if}
+                    {#if endPreview}
+                        <p class="setup__summary">{translations.sessionEndsAt} <strong>{endPreview}</strong></p>
+                    {/if}
+                </div>
             {/if}
         </div>
 
         <div class="setup__actions">
-            <button class="setup__button setup__button--secondary" type="button" disabled={!onClose} onclick={onClose}>
+            <button class="setup__close-button" type="button" disabled={!onClose} onclick={onClose}>
                 {translations.closeButton}
             </button>
-            <button class="setup__button setup__button--start" type="submit" disabled={disabled}>{translations.startButton}</button>
+            <button
+                class="setup__button setup__button--start"
+                type="submit"
+                aria-describedby={startNotice ? "setup-start-notice" : undefined}
+                {disabled}
+            >
+                {translations.startButton}
+            </button>
         </div>
     {/snippet}
 
@@ -273,11 +288,11 @@
             aria-labelledby="setup-title"
             onsubmit={(event) => {
                 event.preventDefault();
-                startWorkday();
+                onStart?.(startInput);
             }}
         >
             <div class="setup__header">
-                <p class="setup__eyebrow"><GrassIcon size={14} color={theme.primaryColor} />touchgrass</p>
+                <div class="setup__brand"><GrassIcon size={14} />touchgrass</div>
                 <div class="setup__tools">
                     {#if onToggleWalkthrough}
                         <button
@@ -331,18 +346,17 @@
 
     .setup__panel {
         width: 340px;
-        border-radius: 12px;
+        border: 1px solid color-mix(in srgb, var(--setup-border-color) 60%, transparent);
+        border-radius: 16px;
         background: var(--setup-background-color);
         color: var(--setup-text-color);
-        padding: 24px;
+        padding: 18px 20px 20px;
     }
 
     .setup__panel--guided {
         width: 650px;
-        border: 1px solid color-mix(in srgb, var(--setup-border-color) 72%, transparent);
-        border-radius: 18px;
         background:
-            radial-gradient(ellipse at top left, color-mix(in srgb, var(--setup-primary-color) 9%, transparent), transparent 58%),
+            radial-gradient(ellipse at top left, color-mix(in srgb, var(--setup-primary-color) 7%, transparent), transparent 58%),
             var(--setup-background-color);
     }
 
@@ -351,7 +365,6 @@
         grid-template-columns: repeat(2, minmax(0, 1fr));
         align-items: start;
         gap: 20px;
-        margin-top: 20px;
     }
 
     .setup__header {
@@ -359,20 +372,19 @@
         align-items: center;
         justify-content: space-between;
         gap: 12px;
-        margin: 0 0 8px;
+        margin-bottom: 12px;
     }
 
     .setup__tools {
         display: flex;
         align-items: center;
-        gap: 8px;
+        gap: 4px;
     }
 
-    .setup__eyebrow {
+    .setup__brand {
         display: flex;
         align-items: center;
         gap: 6px;
-        margin: 0;
         color: var(--setup-primary-color);
         font-size: 0.8rem;
         font-weight: 700;
@@ -382,19 +394,18 @@
     .setup__icon-button {
         display: grid;
         place-items: center;
-        width: 32px;
-        height: 32px;
-        border: 1px solid var(--setup-border-color);
-        border-radius: 6px;
+        width: 30px;
+        height: 30px;
+        border: 0;
+        border-radius: 7px;
         background: transparent;
         color: var(--setup-muted-text-color);
         padding: 0;
         cursor: pointer;
-        transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+        transition: background-color 0.15s ease, color 0.15s ease;
     }
 
     .setup__icon-button:hover:not(:disabled) {
-        border-color: color-mix(in srgb, var(--setup-border-color) 70%, var(--setup-text-color));
         background: color-mix(in srgb, var(--setup-text-color) 10%, transparent);
         color: var(--setup-text-color);
     }
@@ -404,8 +415,7 @@
     }
 
     .setup__icon-button:focus-visible {
-        border-color: var(--setup-primary-color);
-        outline: 2px solid color-mix(in srgb, var(--setup-primary-color) 28%, transparent);
+        outline: 2px solid var(--setup-primary-color);
         outline-offset: 1px;
     }
 
@@ -423,22 +433,11 @@
     }
 
     .setup__title {
-        margin: 0 0 8px;
-        font-size: 1.4rem;
-        font-weight: 700;
-    }
-
-    .setup__title--guided {
-        margin-bottom: 20px;
-        font-size: 1.65rem;
-        letter-spacing: -0.035em;
-    }
-
-    .setup__description {
-        margin: 0 0 24px;
-        color: var(--setup-muted-text-color);
-        font-size: 0.92rem;
-        line-height: 1.4;
+        margin: 0 0 16px;
+        font-size: 1.5rem;
+        font-weight: 720;
+        line-height: 1.15;
+        letter-spacing: -0.04em;
     }
 
     .setup__walkthrough-button {
@@ -446,8 +445,8 @@
         border-radius: 6px;
         background: transparent;
         color: var(--setup-muted-text-color);
-        padding: 7px 8px;
-        font-size: 0.85rem;
+        padding: 6px 8px;
+        font-size: 0.8rem;
     }
 
     .setup__walkthrough-button:hover:not(:disabled) {
@@ -497,17 +496,17 @@
 
     .setup__fields {
         display: grid;
-        gap: 16px;
+        gap: 14px;
     }
 
     .setup__field {
         display: grid;
-        gap: 8px;
+        gap: 6px;
     }
 
     .setup__label {
-        color: var(--setup-muted-text-color);
-        font-size: 0.9rem;
+        font-size: 0.84rem;
+        font-weight: 600;
     }
 
     .setup__label-row {
@@ -520,54 +519,57 @@
     .setup__duration-fields {
         display: grid;
         grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 8px;
+        overflow: hidden;
+        border: 1px solid var(--setup-border-color);
+        border-radius: 8px;
+        background: var(--setup-input-background-color);
     }
 
     .setup__duration-unit {
         display: grid;
-        gap: 4px;
+        gap: 2px;
+        padding: 7px 10px;
         color: var(--setup-muted-text-color);
-        font-size: 0.8rem;
+        font-size: 0.75rem;
     }
 
-    .setup__input--duration {
-        appearance: textfield;
-        font-size: 1rem;
+    .setup__duration-unit--divided {
+        border-inline-start: 1px solid var(--setup-border-color);
     }
 
-    .setup__input--duration::-webkit-inner-spin-button,
-    .setup__input--duration::-webkit-outer-spin-button {
-        appearance: none;
-        margin: 0;
+    .setup__duration-unit:focus-within {
+        background: color-mix(in srgb, var(--setup-primary-color) 8%, transparent);
+        box-shadow: inset 0 0 0 2px var(--setup-primary-color);
     }
 
     .setup__input {
         width: 100%;
         border: 1px solid var(--setup-border-color);
-        border-radius: 6px;
+        border-radius: 8px;
         background: var(--setup-input-background-color);
         color: var(--setup-text-color);
-        padding: 10px 12px;
+        padding: 7px 10px;
+        font-size: 0.93rem;
         font-variant-numeric: tabular-nums;
     }
 
     .setup__segment {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 6px;
-        padding: 4px;
+        gap: 3px;
+        padding: 3px;
         border: 1px solid var(--setup-border-color);
-        border-radius: 6px;
+        border-radius: 8px;
         background: var(--setup-input-background-color);
     }
 
     .setup__segment-option {
-        border: 1px solid transparent;
-        border-radius: 4px;
+        border: 0;
+        border-radius: 5px;
         background: transparent;
         color: var(--setup-muted-text-color);
-        padding: 8px 4px;
-        font-size: 0.86rem;
+        padding: 7px 4px;
+        font-size: 0.82rem;
         font-weight: 600;
         cursor: pointer;
         transition: background-color 0.15s ease, color 0.15s ease;
@@ -579,8 +581,7 @@
     }
 
     .setup__segment-option--active {
-        border-color: var(--setup-primary-color);
-        background: color-mix(in srgb, var(--setup-primary-color) 18%, transparent);
+        background: color-mix(in srgb, var(--setup-primary-color) 16%, transparent);
         color: var(--setup-text-color);
     }
 
@@ -589,10 +590,21 @@
         opacity: 0.6;
     }
 
+    .setup__segment-option:focus-visible,
+    .setup__close-button:focus-visible {
+        outline: 2px solid var(--setup-primary-color);
+        outline-offset: -2px;
+    }
+
+    .setup__preview {
+        display: grid;
+        gap: 4px;
+    }
+
     .setup__summary {
         margin: 0;
         color: var(--setup-muted-text-color);
-        font-size: 0.9rem;
+        font-size: 0.84rem;
     }
 
     .setup__summary strong {
@@ -602,16 +614,50 @@
 
     .setup__input:focus {
         border-color: var(--setup-primary-color);
-        outline: 2px solid color-mix(in srgb, var(--setup-primary-color) 28%, transparent);
+        outline: 1px solid var(--setup-primary-color);
         outline-offset: 1px;
+    }
+
+    .setup__input--duration {
+        appearance: textfield;
+        border: 0;
+        background: transparent;
+        padding: 0;
+        font-size: 1rem;
+    }
+
+    .setup__input--duration:focus {
+        outline: none;
+    }
+
+    .setup__input--duration::-webkit-inner-spin-button,
+    .setup__input--duration::-webkit-outer-spin-button {
+        appearance: none;
+        margin: 0;
     }
 
     .setup__actions {
         display: flex;
         align-items: center;
-        justify-content: flex-end;
+        justify-content: space-between;
         gap: 12px;
-        margin-top: 24px;
+        margin-top: 14px;
+        padding-top: 12px;
+        border-top: 1px solid var(--setup-border-color);
+    }
+
+    .setup__close-button {
+        border: 0;
+        border-radius: 6px;
+        background: transparent;
+        color: var(--setup-muted-text-color);
+        padding: 8px 6px;
+        font-size: 0.85rem;
+        font-weight: 600;
+    }
+
+    .setup__close-button:hover:not(:disabled) {
+        color: var(--setup-text-color);
     }
 
     .setup__button {
@@ -625,9 +671,12 @@
     }
 
     .setup__button--start {
-        min-width: 90px;
+        min-width: 96px;
         border-color: transparent;
+        border-radius: 8px;
         background: color-mix(in srgb, var(--setup-primary-color) 76%, var(--setup-text-color));
+        padding-block: 8px;
+        font-size: 0.9rem;
     }
 
     .setup__button:not(.setup__button--secondary):hover:not(:disabled) {

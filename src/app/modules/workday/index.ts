@@ -4,6 +4,7 @@ export {
     type WorkdaySessionRenderState,
     type WorkdaySessionStatus,
     type WorkdayStartInput,
+    type WorkdayStartPreview,
 } from "./WorkdaySession";
 export { WorkdayTimer } from "./WorkdayTimer";
 export { LocalStorageWorkdayPersistence } from "./persistence/LocalStorageWorkdayPersistence";
