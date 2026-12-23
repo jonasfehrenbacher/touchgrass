@@ -37,6 +37,8 @@ const EDGE_MARGIN = 16;
 
 export class WindowPresenter {
     private static readonly dialogFits = new WeakMap<HTMLDialogElement, Promise<void>>();
+    private static trayRecoveryEntry = false;
+    private static active: WindowPresenter | null = null;
 
     private destroyed = false;
     private current: WindowPresentation;
@@ -50,6 +52,7 @@ export class WindowPresenter {
         private readonly node: HTMLElement,
         presentation: WindowPresentation,
     ) {
+        WindowPresenter.active = this;
         this.current = presentation;
         const observer = new ResizeObserver(() => {
             const reposition = this.current.mode === 'overlay' && this.current.repositionOnResize === true;
@@ -93,6 +96,19 @@ export class WindowPresenter {
         if (dialog.isConnected && !dialog.open) dialog.showModal();
     }
 
+    /** Keeps the minimized timer reachable if the system tray disappears. */
+    static setTrayRecoveryEntry(visible: boolean, timerOverlay: boolean): Promise<void> {
+        this.trayRecoveryEntry = visible;
+        return getCurrentWindow().setSkipTaskbar(timerOverlay && !visible);
+    }
+
+    static async refitAfterTrayRestore(): Promise<void> {
+        const presenter = this.active;
+        if (!presenter) return;
+        await presenter.applyChrome();
+        await presenter.requestSizeAndPlace(true);
+    }
+
     update(next: WindowPresentation): void {
         if (
             this.current.mode === next.mode &&
@@ -111,6 +127,7 @@ export class WindowPresenter {
     destroy(): void {
         this.destroyed = true;
         this.observer.disconnect();
+        if (WindowPresenter.active === this) WindowPresenter.active = null;
     }
 
     private async applyChrome(): Promise<void> {
@@ -119,7 +136,7 @@ export class WindowPresenter {
         try {
             await this.appWindow.setAlwaysOnTop(this.current.alwaysOnTop);
             if (this.destroyed) return;
-            await this.appWindow.setSkipTaskbar(this.current.mode === 'overlay');
+            await this.appWindow.setSkipTaskbar(this.current.mode === 'overlay' && !WindowPresenter.trayRecoveryEntry);
             if (this.destroyed) return;
             await this.applyMilkyGlassEffect();
         } catch (error) {

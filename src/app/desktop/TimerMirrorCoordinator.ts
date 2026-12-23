@@ -26,6 +26,7 @@ interface MirrorWindowRecord {
     label: string;
     monitorKey: string;
     window: WebviewWindow;
+    ready: Promise<boolean>;
 }
 
 const MIRROR_WINDOW_LABEL_PREFIX = "touchgrass-mirror";
@@ -39,27 +40,26 @@ const INITIAL_EDGE_MARGIN = 16;
  */
 export class TimerMirrorCoordinator {
     private readonly mirrors = new Map<string, MirrorWindowRecord>();
+    private visible = true;
+    private closing: Promise<void> | null = null;
     private destroyed = false;
 
     async sync(
         renderState: WorkdaySessionRenderState,
         config: AppConfig,
         theme: ThemeConfig,
+        visible: boolean,
     ): Promise<void> {
-        if (
-            !config.system.display.mirrorTimerOnAllMonitors ||
-            (renderState.status !== "running" && renderState.status !== "overtime")
-        ) {
-            await this.closeAll();
-            return;
-        }
-
-        const payload = this.payload(renderState, config, theme);
+        const payload = visible && config.system.display.mirrorTimerOnAllMonitors
+            ? this.payload(renderState, config, theme)
+            : null;
+        this.visible = payload !== null;
         if (!payload) {
             await this.closeAll();
             return;
         }
 
+        await this.closing;
         await this.ensureMirrorWindows(payload);
         await this.emitState(payload);
     }
@@ -132,7 +132,7 @@ export class TimerMirrorCoordinator {
         }
 
         for (const { monitor, index } of targetMonitors) {
-            if (this.destroyed) {
+            if (this.destroyed || !this.visible) {
                 return;
             }
 
@@ -143,22 +143,24 @@ export class TimerMirrorCoordinator {
 
             const label = `${MIRROR_WINDOW_LABEL_PREFIX}-${index}`;
             const existing = await WebviewWindow.getByLabel(label);
+            if (this.destroyed || !this.visible) return;
+            if (this.mirrors.has(monitorKey)) continue;
             const mirror = existing ?? this.createWindow(label, monitor, payload);
-            this.mirrors.set(monitorKey, { label, monitorKey, window: mirror });
-
-            if (existing) {
-                await this.applyChrome(existing, payload);
-            } else {
-                void mirror.once("tauri://created", () => {
-                    void this.applyChrome(mirror, payload);
-                    void this.emitStateTo(label, payload);
-                });
+            const ready = existing ? Promise.resolve(true) : new Promise<boolean>((resolve) => {
+                void mirror.once("tauri://created", () => resolve(true));
                 void mirror.once("tauri://error", (event) => {
                     void Logger.warn("window", "Failed to create timer mirror window.", {
                         label,
                         error: event.payload,
                     });
+                    resolve(false);
                 });
+            });
+            const record = { label, monitorKey, window: mirror, ready };
+            this.mirrors.set(monitorKey, record);
+
+            if (await ready && this.mirrors.get(monitorKey) === record) {
+                await this.applyChrome(mirror, payload);
             }
         }
     }
@@ -213,11 +215,20 @@ export class TimerMirrorCoordinator {
     }
 
     private async closeAll(): Promise<void> {
-        await Promise.all([...this.mirrors.values()].map((record) => this.close(record)));
+        if (this.closing) return this.closing;
+        if (this.mirrors.size === 0) return;
+
+        const mirrors = [...this.mirrors.values()];
         this.mirrors.clear();
+        this.closing = Promise.all(mirrors.map((record) => this.close(record))).then(() => {
+            this.closing = null;
+        });
+        await this.closing;
     }
 
     private async close(record: MirrorWindowRecord): Promise<void> {
+        // A hide request can arrive while a mirror window is being created.
+        if (!(await record.ready)) return;
         try {
             await record.window.close();
         } catch (error) {

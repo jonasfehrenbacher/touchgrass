@@ -31,8 +31,10 @@ chrono = { version = "0.4", default-features = false, features = ["clock"] }
 # can shrink to small content (e.g. the timer pill). Must match Tauri's gtk.
 [target.'cfg(target_os = "linux")'.dependencies]
 gtk = "0.18"
+libloading = "0.7"
 
 [target.'cfg(any(target_os = "linux", target_os = "windows"))'.dependencies]
+tauri = { version = "2", features = ["macos-private-api", "tray-icon"] }
 tauri-plugin-updater = { version = "2", default-features = false, features = ["rustls-tls"] }
 
 [target.'cfg(target_os = "windows")'.dependencies]

@@ -162,6 +162,7 @@ export interface SystemEndOfDayConfig {
 
 export interface SystemDisplayConfig {
     mirrorTimerOnAllMonitors: boolean;
+    showTrayIcon: boolean;
 }
 
 export const DEFAULT_THEME: ThemeConfig = {
@@ -271,7 +272,7 @@ export class ConfigLoader {
         system: {
             autostart: { enabled: true },
             endOfDay: { notification: true, sound: true, soundVolume: 0.2, soundFile: null },
-            display: { mirrorTimerOnAllMonitors: false },
+            display: { mirrorTimerOnAllMonitors: false, showTrayIcon: false },
             updates: { checkAutomatically: false },
         },
     };

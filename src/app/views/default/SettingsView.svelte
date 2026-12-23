@@ -5,6 +5,7 @@
     import GrassIcon from "../../components/GrassIcon.svelte";
     import { ConfigLoader, DEFAULT_THEME, WEEKDAYS, resolveStateTheme, type AppConfig, type SettingsChanges, type SettingsConfig, type SetupStateConfig, type TimerTierSetting, type Weekday } from "../../config";
     import { UPDATE_INFO_EVENT, type UpdateInfo } from "../../desktop/UpdateInfo";
+    import { supportsSystemTray } from "../../desktop/TrayMenu";
     import { translations } from "../../i18n/translations";
     import { Logger } from "../../Logger";
     import { SetupInputParser } from "../../modules/workday/SetupInputParser";
@@ -42,6 +43,7 @@
             "system.autostart.enabled": system.autostart.enabled,
             "system.updates.check_automatically": system.updates.checkAutomatically,
             "system.display.mirror_timer_on_all_monitors": system.display.mirrorTimerOnAllMonitors,
+            "system.display.show_tray_icon": system.display.showTrayIcon,
             "system.end_of_day.notification": system.endOfDay.notification,
             "system.end_of_day.sound": system.endOfDay.sound,
             "system.end_of_day.sound_file": system.endOfDay.soundFile ?? "",
@@ -736,6 +738,12 @@
                             <span>{labels.mirror}</span>
                             <input class="settings__switch" type="checkbox" role="switch" bind:checked={draft["system.display.mirror_timer_on_all_monitors"]} />
                         </label>
+                        {#if supportsSystemTray()}
+                            <label class="settings__row">
+                                <span>{labels.tray}</span>
+                                <input class="settings__switch" type="checkbox" role="switch" bind:checked={draft["system.display.show_tray_icon"]} />
+                            </label>
+                        {/if}
                         <label class="settings__row">
                             <span>{labels.overtime}</span>
                             <input class="settings__switch" type="checkbox" role="switch" bind:checked={draft["state.overtime.count_up"]} />

@@ -105,6 +105,7 @@ impl Defaults {
     const SYSTEM_SOUND: bool = true;
     const SYSTEM_SOUND_VOLUME: f64 = 0.2;
     const DISPLAY_MIRROR_TIMER_ON_ALL_MONITORS: bool = false;
+    const DISPLAY_SHOW_TRAY_ICON: bool = false;
 }
 
 /**********************************************************************************************************
@@ -634,12 +635,15 @@ impl Default for SystemEndOfDayConfig {
 pub struct SystemDisplayConfig {
     /// Whether timer overlays should be mirrored to every connected monitor.
     pub mirror_timer_on_all_monitors: bool,
+    /// Whether to offer timer controls in the desktop system tray.
+    pub show_tray_icon: bool,
 }
 
 impl Default for SystemDisplayConfig {
     fn default() -> Self {
         Self {
             mirror_timer_on_all_monitors: Defaults::DISPLAY_MIRROR_TIMER_ON_ALL_MONITORS,
+            show_tray_icon: Defaults::DISPLAY_SHOW_TRAY_ICON,
         }
     }
 }

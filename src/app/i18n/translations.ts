@@ -137,6 +137,7 @@ const en = {
         seconds: "Show seconds",
         alwaysOnTop: "Keep timer above other windows",
         mirror: "Show timer on every monitor",
+        tray: "Show system tray icon",
         overtime: "Count up in overtime",
         grass: "Grass border",
         grassDescription: "Grow grass along the edges of your screen.",
@@ -170,6 +171,13 @@ const en = {
         working: "Working",
         ending: "Ending",
         overtime: "Overtime",
+    },
+    tray: {
+        idle: "No active workday",
+        showApp: "Show touchgrass",
+        showTimer: "Show timer",
+        hideTimer: "Hide timer",
+        remaining: "{time} left",
     },
     waitingForStart: {
         startsLabel: "Starts",
@@ -353,6 +361,7 @@ const de: AppTranslations = {
         seconds: "Sekunden anzeigen",
         alwaysOnTop: "Timer über anderen Fenstern halten",
         mirror: "Timer auf allen Bildschirmen anzeigen",
+        tray: "Symbol im Infobereich anzeigen",
         overtime: "Überstunden hochzählen",
         grass: "Gras am Bildschirmrand",
         grassDescription: "Lass Gras an den Bildschirmrändern wachsen.",
@@ -386,6 +395,13 @@ const de: AppTranslations = {
         working: "Arbeitszeit",
         ending: "Endphase",
         overtime: "Überzeit",
+    },
+    tray: {
+        idle: "Kein aktiver Arbeitstag",
+        showApp: "touchgrass anzeigen",
+        showTimer: "Timer anzeigen",
+        hideTimer: "Timer ausblenden",
+        remaining: "Noch {time}",
     },
     waitingForStart: {
         startsLabel: "Beginnt",

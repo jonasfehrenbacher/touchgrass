@@ -1,12 +1,13 @@
 <script lang="ts">
     import { invoke } from "@tauri-apps/api/core";
-    import type { Event as TauriEvent } from "@tauri-apps/api/event";
+    import { TauriEvent as NativeEvent, type Event as TauriEvent } from "@tauri-apps/api/event";
     import { getCurrentWindow } from "@tauri-apps/api/window";
     import { LazyStore } from "@tauri-apps/plugin-store";
     import { onDestroy, onMount, tick } from "svelte";
     import { ConfigLoader, DEFAULT_THEME, SETTINGS_SAVED_EVENT, resolveStateTheme, type AppConfig, type StateThemeConfig, type ThemeConfig } from "./config";
     import { EndOfDayEffects } from "./desktop/EndOfDayEffects";
     import { WindowPresenter } from "./desktop/WindowPresenter";
+    import { isTimerOverlay, supportsSystemTray, TRAY_ACTION_EVENT, TrayMenu, type TrayAction } from "./desktop/TrayMenu";
     import type { UpdateInfo } from "./desktop/UpdateInfo";
     import {
         GrassBorderCoordinator,
@@ -75,6 +76,7 @@
     const grassBorderCoordinator = isTauriAvailable && !isAuxiliaryWindow
         ? new GrassBorderCoordinator()
         : null;
+    const trayMenu = isTauriAvailable && !isAuxiliaryWindow && supportsSystemTray() ? new TrayMenu() : null;
     const i18n = new I18N();
 
     // Dev-only helper: run `touchgrass.reset()` in the webview console to clear the
@@ -99,6 +101,11 @@
     let stopTimerMirrorListener: (() => void) | null = null;
     let stopGrassBorderListener: (() => void) | null = null;
     let stopSettingsListener: (() => void) | null = null;
+    let stopTrayActionListener: (() => void) | null = null;
+    let stopTrayFocusListener: (() => void) | null = null;
+    let trayReady = false;
+    let timerMinimized = false;
+    let changingTimerVisibility = false;
     let openingSettings = false;
     let restored = false;
     let showWalkthrough = false;
@@ -123,6 +130,9 @@
         ? activeTranslations.waitingForStart.waiting
         : isTimerScreenStatus(renderState.status) ? activeTranslations.timer[renderState.timerPhase] : "";
     $: scheduleUpdateChecks(isTauriAvailable && restored && (config?.system.updates.checkAutomatically ?? false));
+    $: trayEnabled = trayReady && restored && screen !== null && (config?.system.display.showTrayIcon ?? false);
+    $: trayMenu?.sync(trayEnabled ? renderState : null, activeTranslations, timerMinimized, appError?.title);
+    $: if (timerMinimized && (!trayEnabled || !isTimerOverlay(screen))) void setTrayTimerMinimized(false);
 
     // Fire the native end-of-day effects once, the first time the session reaches
     // the actual end of day, and re-arm when it returns to setup.
@@ -134,7 +144,7 @@
         const mirrorTheme = renderState.status === "overtime"
             ? stateTheme(config.state.overtime)
             : stateTheme(config.state.timer);
-        void timerMirrorCoordinator.sync(renderState, config, mirrorTheme);
+        void timerMirrorCoordinator.sync(renderState, config, mirrorTheme, !timerMinimized);
     }
 
     $: if (config && grassBorderCoordinator) {
@@ -224,6 +234,21 @@
             return;
         }
 
+        if (trayMenu) {
+            try {
+                const appWindow = getCurrentWindow();
+                stopTrayFocusListener = await appWindow.listen(NativeEvent.WINDOW_FOCUS, () => {
+                    if (timerMinimized && !changingTimerVisibility) void clearTrayMinimizedState();
+                });
+                stopTrayActionListener = await appWindow.listen<TrayAction>(TRAY_ACTION_EVENT, ({ payload }) => {
+                    void handleTrayAction(payload);
+                });
+                trayReady = true;
+            } catch (error) {
+                void Logger.warn("tray", "Could not listen for system tray actions.", error);
+            }
+        }
+
         try {
             await Logger.info("startup", "Loading configuration.");
             config = await ConfigLoader.load();
@@ -307,6 +332,8 @@
         stopTimerMirrorListener?.();
         stopGrassBorderListener?.();
         stopSettingsListener?.();
+        stopTrayActionListener?.();
+        stopTrayFocusListener?.();
         void timerMirrorCoordinator?.destroy();
         void grassBorderCoordinator?.destroy();
     });
@@ -510,6 +537,48 @@
                 error,
                 "workday.end_of_day",
             );
+        }
+    }
+
+    async function handleTrayAction(action: TrayAction): Promise<void> {
+        if (!trayEnabled || changingTimerVisibility) return;
+        if (action === "finish" && !appError && isTimerScreenStatus(renderState.status)) {
+            requestEndOfDay();
+            if (timerMinimized) return;
+        }
+        const hide = action === "visibility" && isTimerOverlay(screen) && !timerMinimized;
+        await setTrayTimerMinimized(hide);
+    }
+
+    async function setTrayTimerMinimized(minimized: boolean): Promise<void> {
+        if (changingTimerVisibility) return;
+        changingTimerVisibility = true;
+        try {
+            if (minimized) {
+                await WindowPresenter.setTrayRecoveryEntry(true, true);
+                await getCurrentWindow().minimize();
+                timerMinimized = true;
+            } else {
+                await invoke("show_tray_window", { wasMinimized: timerMinimized });
+                if (timerMinimized) {
+                    await clearTrayMinimizedState();
+                    await WindowPresenter.refitAfterTrayRestore();
+                }
+            }
+        } catch (error) {
+            if (minimized) await clearTrayMinimizedState();
+            void Logger.warn("tray", "Could not change timer visibility.", error);
+        } finally {
+            changingTimerVisibility = false;
+        }
+    }
+
+    async function clearTrayMinimizedState(): Promise<void> {
+        timerMinimized = false;
+        try {
+            await WindowPresenter.setTrayRecoveryEntry(false, isTimerOverlay(screen));
+        } catch (error) {
+            void Logger.warn("tray", "Could not update timer taskbar visibility.", error);
         }
     }
 

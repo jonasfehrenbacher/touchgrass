@@ -58,6 +58,10 @@ On the update-capable Linux AppImage, choose **Install and restart** on the setu
 
 Use the gear icon on the setup screen to set your default workday length, theme, timer display, grass border, and end-of-day alerts. Saved changes take effect immediately and are stored in `touchgrass.toml`. For custom palettes, timer color tiers, and other advanced options, select **Open TOML file** and restart touchgrass after editing the file.
 
+On Windows and supported Linux desktops, enable **Show system tray icon** in **Settings → Timer & display** and save. You can also set `system.display.show_tray_icon = true` in `touchgrass.toml` before starting touchgrass. The tray menu shows the session status and countdown. **Hide timer** minimizes the timer while the workday keeps running. Use **Show timer**, the taskbar, or your window switcher to bring it back. **Finish workday…** opens the normal confirmation.
+
+On Linux, the icon needs an AppIndicator-compatible tray. Some desktops, including GNOME, may need an extension for tray support. The timer still works from its overlay when the icon is unavailable.
+
 touchgrass works offline and saves your active workday locally.
 
 <details>

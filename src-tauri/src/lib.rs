@@ -5,6 +5,8 @@
 
 mod config;
 mod logger;
+#[cfg(any(target_os = "linux", target_os = "windows"))]
+mod tray;
 mod updates;
 
 use logger::Logger;
@@ -328,7 +330,13 @@ fn make_grass_window_click_through(app: AppHandle, label: String) -> Result<(), 
 /// Starts the Tauri application.
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(any(target_os = "linux", target_os = "windows"))]
+    let builder = builder
+        .manage(tray::SystemTray::default())
+        .on_menu_event(tray::handle_menu_event);
+
+    builder
         .manage(ConfiguredSound::default())
         .manage(updates::UpdateStatus::default())
         .plugin(tauri_plugin_autostart::init(
@@ -375,6 +383,8 @@ pub fn run() {
                 let handle = app.handle().clone();
                 window.on_window_event(move |event| {
                     if matches!(event, tauri::WindowEvent::Destroyed) {
+                        #[cfg(any(target_os = "linux", target_os = "windows"))]
+                        handle.state::<tray::SystemTray>().remove(&handle);
                         if let Some(settings) = handle.get_webview_window(SETTINGS_WINDOW_LABEL) {
                             let _ = settings.destroy();
                         }
@@ -411,6 +421,10 @@ pub fn run() {
             log_message,
             relax_current_window_min_size,
             make_grass_window_click_through,
+            #[cfg(any(target_os = "linux", target_os = "windows"))]
+            tray::sync_tray,
+            #[cfg(any(target_os = "linux", target_os = "windows"))]
+            tray::show_tray_window,
             updates::get_update_info,
             updates::check_for_update,
             updates::install_update,

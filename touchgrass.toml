@@ -147,6 +147,8 @@ check_automatically = false
 # Mirror the compact timer overlay to every connected monitor.
 # The main timer stays interactive; mirrored copies are display-only.
 mirror_timer_on_all_monitors = false
+# Offer timer controls in the system tray on Windows and supported Linux desktops.
+show_tray_icon = true
 
 [system.end_of_day]
 notification = true
