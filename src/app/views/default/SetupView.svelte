@@ -238,6 +238,7 @@
                             name="start-mode"
                             value="current"
                             bind:group={mode}
+                            data-screen-focus={mode === "current" ? "" : undefined}
                             {disabled}
                             onchange={clearStartError}
                         />
@@ -251,6 +252,7 @@
                             name="start-mode"
                             value="custom"
                             bind:group={mode}
+                            data-screen-focus={mode === "custom" ? "" : undefined}
                             {disabled}
                             onchange={clearStartError}
                         />
@@ -404,6 +406,7 @@
                         </button>
                     {/if}
                     <button
+                        id="setup-open-settings"
                         class="setup__icon-button"
                         type="button"
                         aria-label={translations.settingsLabel}
@@ -712,7 +715,7 @@
         opacity: 0.6;
     }
 
-    .setup__segment-radio:focus-visible + .setup__segment-label,
+    .setup__segment-radio:focus + .setup__segment-label,
     .setup__close-button:focus-visible {
         outline: 2px solid var(--setup-primary-color);
         outline-offset: -2px;
@@ -777,6 +780,11 @@
 
     .setup__input--duration:focus {
         outline: none;
+    }
+
+    .setup__input--duration::placeholder {
+        color: var(--setup-muted-text-color);
+        opacity: 1;
     }
 
     .setup__input--duration::-webkit-inner-spin-button,

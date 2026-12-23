@@ -14,22 +14,22 @@ theme = "dark"
 [themes.dark]
 background_color = "rgba(39, 39, 42, 0.95)"
 text_color = "rgba(244, 244, 245, 1)"
-muted_text_color = "rgba(161, 161, 170, 1)"
+muted_text_color = "rgba(178, 178, 187, 1)"
 primary_color = "rgba(134, 239, 172, 1)"
 primary_text_color = "rgba(20, 83, 45, 1)"
-border_color = "rgba(82, 82, 91, 1)"
+border_color = "rgba(136, 136, 151, 1)"
 input_background_color = "rgba(24, 24, 27, 0.96)"
 danger_color = "rgba(252, 165, 165, 1)"
 
 [themes.light]
 background_color = "rgba(248, 250, 252, 0.96)"
 text_color = "rgba(24, 24, 27, 1)"
-muted_text_color = "rgba(100, 116, 139, 1)"
-primary_color = "rgba(22, 163, 74, 1)"
+muted_text_color = "rgba(71, 85, 105, 1)"
+primary_color = "rgba(22, 101, 52, 1)"
 primary_text_color = "rgba(255, 255, 255, 1)"
-border_color = "rgba(203, 213, 225, 1)"
+border_color = "rgba(112, 125, 144, 1)"
 input_background_color = "rgba(255, 255, 255, 0.97)"
-danger_color = "rgba(220, 38, 38, 1)"
+danger_color = "rgba(185, 28, 28, 1)"
 
 [state.setup]
 # Shared start time in local HH:MM format. Omit to use the current time.
@@ -97,6 +97,7 @@ fade_in_duration_ms = 600
 # Countdown color tiers, selected by remaining-time ratio while counting down.
 # The tier with the highest min_remaining_ratio at or below the current remaining
 # ratio wins. Add as many as you like; if none match, the lowest tier is used.
+# The highest threshold also marks the boundary between Working and Ending.
 [[state.timer.tiers]]
 min_remaining_ratio = 0.5
 text_color = "rgba(34, 197, 94, 1)"
@@ -120,7 +121,7 @@ background_color = "rgba(18, 18, 18, 0.94)"
 
 [state.overtime]
 count_up = true
-text_color = "rgba(244, 63, 94, 1)"
+text_color = "rgba(251, 113, 133, 1)"
 background_color = "rgba(18, 18, 18, 0.94)"
 position = "bottom-left"
 always_on_top = true

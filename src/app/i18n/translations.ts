@@ -156,18 +156,21 @@ const en = {
     },
     timer: {
         finishTitle: "Open finish options",
+        working: "Working",
+        ending: "Ending",
+        overtime: "Overtime",
     },
     waitingForStart: {
         startsLabel: "Starts",
         countdownPrefix: "in",
-        finishTitle: "Click to finish before the workday starts.",
+        waiting: "Waiting for start",
     },
     endOfDay: {
         eyebrow: "Workday ended",
         workedForLabel: "You worked for",
         overtimeLabel: "Overtime",
-        dismissButton: "Dismiss",
-        finishButton: "Finish",
+        dismissButton: "Keep working",
+        finishButton: "Finish workday",
     },
     earlyFinish: {
         eyebrow: "Workday",
@@ -189,6 +192,7 @@ const en = {
         openLogFileLabel: "Open log file",
         openConfigFileLabel: "Open config file",
         closeButton: "Close app",
+        dismissButton: "Dismiss error",
     },
     workdaySession: {
         invalidStartTime: "Start time must be a valid local time.",
@@ -357,18 +361,21 @@ const de: AppTranslations = {
     },
     timer: {
         finishTitle: "Optionen zum Beenden öffnen",
+        working: "Arbeitszeit",
+        ending: "Endphase",
+        overtime: "Überzeit",
     },
     waitingForStart: {
         startsLabel: "Beginnt",
         countdownPrefix: "in",
-        finishTitle: "Klicken, um vor Arbeitsbeginn zu beenden.",
+        waiting: "Warten auf den Arbeitsbeginn",
     },
     endOfDay: {
         eyebrow: "Arbeitstag beendet",
         workedForLabel: "Gearbeitet",
         overtimeLabel: "Überzeit",
-        dismissButton: "Ausblenden",
-        finishButton: "Beenden",
+        dismissButton: "Weiterarbeiten",
+        finishButton: "Arbeitstag beenden",
     },
     earlyFinish: {
         eyebrow: "Arbeitstag",
@@ -390,6 +397,7 @@ const de: AppTranslations = {
         openLogFileLabel: "Protokolldatei öffnen",
         openConfigFileLabel: "Konfigurationsdatei öffnen",
         closeButton: "App schließen",
+        dismissButton: "Fehler ausblenden",
     },
     workdaySession: {
         invalidStartTime: "Die Startzeit muss eine gültige lokale Zeit sein.",

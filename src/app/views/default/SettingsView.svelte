@@ -828,6 +828,11 @@
         font-weight: 450;
     }
 
+    .settings__control::placeholder {
+        color: var(--muted);
+        opacity: 1;
+    }
+
     .settings__select {
         appearance: none;
         padding-right: 28px;
@@ -897,8 +902,7 @@
     }
 
     .settings__weekday--header,
-    .settings__weekday-off-status,
-    .settings__weekday-input::placeholder {
+    .settings__weekday-off-status {
         color: var(--muted);
     }
 

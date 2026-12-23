@@ -10,15 +10,25 @@
     export let alwaysOnTop = true;
     export let translations: AppTranslations["errorPopup"] = appTranslations.en.errorPopup;
     export let onClose: (() => void) | undefined = undefined;
+    export let onDismiss: (() => void) | undefined = undefined;
     export let onOpenConfig: (() => void | Promise<void>) | undefined = undefined;
     export let onOpenLog: (() => void | Promise<void>) | undefined = undefined;
 </script>
 
-<div class="error-popup" role="dialog" aria-modal="true" aria-labelledby="error-popup-title" data-tauri-drag-region="deep">
+<dialog
+    class="workday-dialog"
+    aria-labelledby="error-popup-title"
+    aria-describedby="error-popup-message"
+    data-tauri-drag-region="deep"
+    oncancel={(event) => {
+        event.preventDefault();
+        onDismiss?.();
+    }}
+>
     <section class="error-popup__panel" use:WindowPresenter.present={{ mode: "panel", position, alwaysOnTop }}>
         <p class="error-popup__eyebrow">{translations.eyebrow}</p>
         <h1 id="error-popup-title" class="error-popup__title">{title || translations.defaultTitle}</h1>
-        <p class="error-popup__message">{message}</p>
+        <p id="error-popup-message" class="error-popup__message">{message}</p>
 
         {#if details}
             <details class="error-popup__details">
@@ -32,18 +42,14 @@
                 <IconActionButton icon="log" label={translations.openLogFileLabel} onClick={onOpenLog} />
                 <IconActionButton icon="config" label={translations.openConfigFileLabel} onClick={onOpenConfig} />
             </div>
-            <button class="error-popup__button" type="button" onclick={onClose}>{translations.closeButton}</button>
+            <button class="error-popup__button" type="button" data-screen-focus onclick={onDismiss ?? onClose}>
+                {onDismiss ? translations.dismissButton : translations.closeButton}
+            </button>
         </div>
     </section>
-</div>
+</dialog>
 
 <style>
-    .error-popup {
-        display: grid;
-        place-items: center;
-        background: transparent;
-    }
-
     .error-popup__panel {
         width: 520px;
         border-radius: 12px;
@@ -128,6 +134,12 @@
         padding: 9px 14px;
         font-weight: 700;
         transition: filter 0.15s ease;
+    }
+
+    .error-popup__button:focus,
+    .error-popup__summary:focus {
+        outline: 2px solid #fca5a5;
+        outline-offset: 2px;
     }
 
     .error-popup__button:hover {

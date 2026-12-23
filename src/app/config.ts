@@ -160,10 +160,10 @@ export interface SystemDisplayConfig {
 export const DEFAULT_THEME: ThemeConfig = {
     backgroundColor: 'rgba(39, 39, 42, 0.95)',
     textColor: 'rgba(244, 244, 245, 1)',
-    mutedTextColor: 'rgba(161, 161, 170, 1)',
+    mutedTextColor: 'rgba(178, 178, 187, 1)',
     primaryColor: 'rgba(134, 239, 172, 1)',
     primaryTextColor: 'rgba(20, 83, 45, 1)',
-    borderColor: 'rgba(82, 82, 91, 1)',
+    borderColor: 'rgba(136, 136, 151, 1)',
     inputBackgroundColor: 'rgba(24, 24, 27, 0.96)',
     dangerColor: 'rgba(252, 165, 165, 1)',
 };
@@ -213,12 +213,12 @@ export class ConfigLoader {
             light: {
                 backgroundColor: 'rgba(248, 250, 252, 0.96)',
                 textColor: 'rgba(24, 24, 27, 1)',
-                mutedTextColor: 'rgba(100, 116, 139, 1)',
-                primaryColor: 'rgba(22, 163, 74, 1)',
+                mutedTextColor: 'rgba(71, 85, 105, 1)',
+                primaryColor: 'rgba(22, 101, 52, 1)',
                 primaryTextColor: 'rgba(255, 255, 255, 1)',
-                borderColor: 'rgba(203, 213, 225, 1)',
+                borderColor: 'rgba(112, 125, 144, 1)',
                 inputBackgroundColor: 'rgba(255, 255, 255, 0.97)',
-                dangerColor: 'rgba(220, 38, 38, 1)',
+                dangerColor: 'rgba(185, 28, 28, 1)',
             },
         },
         state: {
@@ -257,7 +257,7 @@ export class ConfigLoader {
                 mutedTextColor: 'rgba(161, 161, 170, 1)',
                 backgroundColor: 'rgba(18, 18, 18, 0.94)',
             },
-            overtime: { ...EMPTY_STATE_THEME, countUp: true, textColor: 'rgba(244, 67, 54, 1)', backgroundColor: 'rgba(18, 18, 18, 0.94)', position: 'bottom-left', alwaysOnTop: true, milkyGlass: true },
+            overtime: { ...EMPTY_STATE_THEME, countUp: true, textColor: 'rgba(251, 113, 133, 1)', backgroundColor: 'rgba(18, 18, 18, 0.94)', position: 'bottom-left', alwaysOnTop: true, milkyGlass: true },
             endOfDay: { ...EMPTY_STATE_THEME, showPopup: true, message: 'Touch grass.', position: 'center', alwaysOnTop: true, milkyGlass: true },
         },
         system: {

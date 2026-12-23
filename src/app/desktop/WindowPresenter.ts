@@ -36,9 +36,11 @@ export type WindowPresentation =
 const EDGE_MARGIN = 16;
 
 export class WindowPresenter {
+    private static readonly dialogFits = new WeakMap<HTMLDialogElement, Promise<void>>();
+
     private destroyed = false;
     private current: WindowPresentation;
-    private applyingSizeAndPlace = false;
+    private sizeAndPlaceTask: Promise<void> | null = null;
     private sizeAndPlaceQueued = false;
     private queuedPlacement = false;
     private readonly appWindow = getCurrentWindow();
@@ -49,10 +51,10 @@ export class WindowPresenter {
         presentation: WindowPresentation,
     ) {
         this.current = presentation;
-        this.observer = new ResizeObserver(() => this.requestSizeAndPlace(false));
-        this.observer.observe(node);
+        const observer = new ResizeObserver(() => this.requestSizeAndPlace(false));
+        this.observer = observer;
 
-        void (async () => {
+        const initialFit = (async () => {
             // Some Linux WMs / WebKitGTK impose a minimum window size that keeps the
             // window larger than small content (e.g. the timer pill). Relax it so the
             // window can hug the content on every state.
@@ -64,8 +66,12 @@ export class WindowPresenter {
             }
 
             await this.applyChrome();
-            this.requestSizeAndPlace(true);
+            await this.requestSizeAndPlace(true);
+            if (!this.destroyed) observer.observe(node);
         })();
+
+        const dialog = node.closest('dialog');
+        if (dialog) WindowPresenter.dialogFits.set(dialog, initialFit);
     }
 
     static present(
@@ -76,6 +82,12 @@ export class WindowPresenter {
             return;
         }
         return new WindowPresenter(node, presentation);
+    }
+
+    static async showDialog(dialog: HTMLDialogElement): Promise<void> {
+        // The closed dialog can be measured while the native window expands.
+        await WindowPresenter.dialogFits.get(dialog);
+        if (dialog.isConnected && !dialog.open) dialog.showModal();
     }
 
     update(next: WindowPresentation): void {
@@ -140,20 +152,20 @@ export class WindowPresenter {
         return [Effect.Blur];
     }
 
-    private requestSizeAndPlace(placeWindow: boolean): void {
-        if (this.applyingSizeAndPlace) {
+    private requestSizeAndPlace(placeWindow: boolean): Promise<void> {
+        if (this.sizeAndPlaceTask) {
             this.sizeAndPlaceQueued = true;
             this.queuedPlacement = this.queuedPlacement || placeWindow;
-            return;
+            return this.sizeAndPlaceTask;
         }
 
-        void this.applySizeAndPlace(placeWindow);
+        this.sizeAndPlaceTask = this.applySizeAndPlace(placeWindow);
+        return this.sizeAndPlaceTask;
     }
 
     private async applySizeAndPlace(placeWindow: boolean): Promise<void> {
-        if (this.destroyed || this.applyingSizeAndPlace) return;
+        if (this.destroyed) return;
 
-        this.applyingSizeAndPlace = true;
         let shouldPlaceWindow = placeWindow;
 
         try {
@@ -164,7 +176,7 @@ export class WindowPresenter {
                 shouldPlaceWindow = this.queuedPlacement;
             } while (this.sizeAndPlaceQueued && !this.destroyed);
         } finally {
-            this.applyingSizeAndPlace = false;
+            this.sizeAndPlaceTask = null;
         }
     }
 
@@ -204,13 +216,21 @@ export class WindowPresenter {
             return;
         }
 
+        // A window manager can leave the webview at the pill size after the first
+        // resize request. Retry before revealing the dialog in that viewport.
+        if (this.node.closest('dialog:not([open])') && (window.innerWidth < width || window.innerHeight < height)) {
+            await this.appWindow.setSize(new LogicalSize(width, height));
+            await new Promise((resolve) => window.setTimeout(resolve, 50));
+            if (this.destroyed || this.current.position !== position) return;
+        }
+
         await this.placeAt(width, height, position);
     }
 
     private async placeAt(logicalWidth: number, logicalHeight: number, position: string): Promise<void> {
         const monitor = await currentMonitor();
 
-        if (!monitor) {
+        if (!monitor || this.destroyed) {
             return;
         }
 

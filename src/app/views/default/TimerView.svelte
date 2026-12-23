@@ -8,6 +8,7 @@
     import { translations as appTranslations, type AppTranslations } from "../../i18n/translations";
 
     export let displayValue = "";
+    export let phaseLabel: string;
     export let textColor = "";
     export let backgroundColor = "";
     export let theme: ThemeConfig = DEFAULT_THEME;
@@ -27,7 +28,6 @@
     style:--timer-value-width={valueWidth}
     style:--timer-background-color={backgroundColor}
     style:--timer-border-color={theme.borderColor}
-    style:--timer-primary-color={theme.primaryColor}
     data-tauri-drag-region="deep"
 >
     {#if onClick}
@@ -36,18 +36,23 @@
             class="timer__pill timer__pill--clickable"
             style:color={textColor}
             title={translations.finishTitle}
+            aria-label={translations.finishTitle}
+            aria-describedby="timer-readout"
+            data-screen-focus
             use:WindowDrag.clickable={{ onClick }}
         >
-            {displayValue}
+            <span class="timer__readout" id="timer-readout">
+                <span class="timer__state">{phaseLabel}</span>
+                <span class="timer__value">{displayValue}</span>
+            </span>
         </button>
     {:else}
-        <output
-            class="timer__pill"
-            style:color={textColor}
-            aria-live="polite"
-        >
-            {displayValue}
-        </output>
+        <div class="timer__pill" style:color={textColor} role="timer">
+            <span class="timer__readout">
+                <span class="timer__state">{phaseLabel}</span>
+                <span class="timer__value">{displayValue}</span>
+            </span>
+        </div>
     {/if}
 </main>
 
@@ -62,16 +67,8 @@
     }
 
     .timer__pill {
-        font-family:
-            ui-monospace, "SF Mono", "JetBrains Mono", "Cascadia Code",
-            "Roboto Mono", monospace;
-        font-variant-numeric: tabular-nums;
         font-size: 1rem;
-        font-weight: 500;
-        letter-spacing: 0.06em;
         line-height: 1;
-        box-sizing: content-box;
-        width: var(--timer-value-width);
         padding: 6px 14px;
         border-radius: 999px;
         text-align: center;
@@ -84,6 +81,28 @@
             inset 0 1px 0 rgba(255, 255, 255, 0.06);
     }
 
+    .timer__readout {
+        display: flex;
+        align-items: baseline;
+        gap: 5px;
+    }
+
+    .timer__state {
+        min-width: 10ch;
+        font-size: 0.72rem;
+        font-weight: 650;
+    }
+
+    .timer__value {
+        font-family:
+            ui-monospace, "SF Mono", "JetBrains Mono", "Cascadia Code",
+            "Roboto Mono", monospace;
+        font-variant-numeric: tabular-nums;
+        font-weight: 500;
+        letter-spacing: 0.06em;
+        min-width: var(--timer-value-width);
+    }
+
     .timer--compact .timer__pill {
         font-size: 0.9rem;
         padding: 5px 12px;
@@ -92,8 +111,6 @@
     .timer__pill--clickable {
         /* Reset button defaults so it inherits the pill appearance exactly. */
         appearance: none;
-        font: inherit;
-        letter-spacing: inherit;
         cursor: pointer;
         transition: filter 0.15s ease;
     }
@@ -103,7 +120,8 @@
     }
 
     .timer__pill--clickable:focus-visible {
-        outline: 2px solid var(--timer-primary-color);
-        outline-offset: 2px;
+        /* The overlay is sized to the pill, so an outer ring would be clipped. */
+        outline: 2px solid currentColor;
+        outline-offset: -3px;
     }
 </style>

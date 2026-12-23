@@ -3,9 +3,11 @@
     // workday is in progress.
     import { DEFAULT_THEME, type ThemeConfig } from "../../config";
     import { translations as appTranslations, type AppTranslations } from "../../i18n/translations";
+    import type { WorkdaySessionRenderState } from "../../modules/workday";
     import TimerView from "./TimerView.svelte";
 
     export let displayValue = "";
+    export let phase: WorkdaySessionRenderState["timerPhase"];
     export let textColor = "";
     export let backgroundColor = "";
     export let theme: ThemeConfig = DEFAULT_THEME;
@@ -18,6 +20,7 @@
 
 <TimerView
     {displayValue}
+    phaseLabel={translations[phase]}
     {textColor}
     {backgroundColor}
     {theme}

@@ -65,7 +65,7 @@
         filter: brightness(0.9);
     }
 
-    .icon-action-button:focus-visible {
+    .icon-action-button:focus {
         outline: 2px solid var(--icon-action-button-focus-color, #fca5a5);
         outline-offset: 2px;
     }

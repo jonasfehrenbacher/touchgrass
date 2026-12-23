@@ -6,6 +6,8 @@ import { CountdownTimer } from "../../../core/time/CountdownTimer";
 import { Duration } from "../../../core/time/Duration";
 import { Workday } from "./Workday";
 
+export type CountdownPhase = "working" | "ending";
+
 /**
  * Calculates remaining time, overtime, and semantic timer state for a workday.
  */
@@ -68,12 +70,10 @@ export class WorkdayTimer {
     }
 
     /**
-     * Returns the countdown color tier for the current timestamp: the tier with
-     * the highest `minRemainingRatio` the remaining ratio still clears. If none
-     * match, the lowest-threshold tier is used. Only meaningful while counting
-     * down; callers gate on {@link hasEnded} first.
+     * The highest configured threshold marks working time. Lower tiers can
+     * change the countdown color independently within the ending phase.
      */
-    getTimerTier(currentTime = new Date()): TimerTierConfig {
+    getCountdownState(currentTime = new Date()): { phase: CountdownPhase; tier: TimerTierConfig } {
         const remainingRatio = this.getRemainingRatio(currentTime);
         const byThresholdDesc = [...this.timerConfig.tiers].sort(
             (left, right) => (right.minRemainingRatio ?? 0) - (left.minRemainingRatio ?? 0),
@@ -82,6 +82,9 @@ export class WorkdayTimer {
             (tier) => remainingRatio >= (tier.minRemainingRatio ?? 0),
         );
 
-        return matchingTier ?? byThresholdDesc[byThresholdDesc.length - 1];
+        return {
+            phase: matchingTier === byThresholdDesc[0] ? "working" : "ending",
+            tier: matchingTier ?? byThresholdDesc[byThresholdDesc.length - 1],
+        };
     }
 }

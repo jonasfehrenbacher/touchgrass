@@ -27,7 +27,16 @@
     $: plannedWorkTimeSuffix = plannedWorkTime ? `/ ${plannedWorkTime}` : "";
 </script>
 
-<div class="early-finish" role="dialog" aria-modal="true" aria-labelledby="early-finish-title" data-tauri-drag-region="deep">
+<dialog
+    class="workday-dialog"
+    aria-labelledby="early-finish-eyebrow early-finish-title"
+    aria-describedby="early-finish-description"
+    data-tauri-drag-region="deep"
+    oncancel={(event) => {
+        event.preventDefault();
+        onContinue?.();
+    }}
+>
     <section
         class="early-finish__panel"
         use:WindowPresenter.present={{ mode: "panel", position, alwaysOnTop, milkyGlass }}
@@ -39,9 +48,9 @@
         style:--early-finish-border-color={theme.borderColor}
     >
         <span class="early-finish__icon"><GrassIcon size={20} color={theme.primaryColor} /></span>
-        <p class="early-finish__eyebrow">{translations.eyebrow}</p>
+        <p id="early-finish-eyebrow" class="early-finish__eyebrow">{translations.eyebrow}</p>
         <h2 id="early-finish-title" class="early-finish__title">{message}</h2>
-        <p class="early-finish__description">{description}</p>
+        <p id="early-finish-description" class="early-finish__description">{description}</p>
         <div class="early-finish__metrics">
             {#if isBeforeStart}
                 <EarlyFinishMetric label={translations.startsInLabel} value={remainingTime} emphasized />
@@ -53,25 +62,17 @@
             {/if}
         </div>
         <div class="early-finish__actions">
-            <button class="early-finish__button early-finish__button--secondary" type="button" onclick={onContinue}>
+            <button class="early-finish__button early-finish__button--secondary" type="button" data-screen-focus onclick={onContinue}>
                 {continueButton}
             </button>
-            <button class="early-finish__button" type="button" onclick={onFinish}>
+            <button id="early-finish-confirm" class="early-finish__button" type="button" onclick={onFinish}>
                 {translations.finishButton}
             </button>
         </div>
     </section>
-</div>
+</dialog>
 
 <style>
-    .early-finish {
-        /* Transparent passthrough; the card below is the visible panel and the
-           window is sized to it by the fitWindow action. */
-        display: grid;
-        place-items: center;
-        background: transparent;
-    }
-
     .early-finish__panel {
         position: relative;
         width: 400px;
@@ -130,6 +131,11 @@
         padding: 9px 14px;
         font-weight: 700;
         transition: filter 0.15s ease;
+    }
+
+    .early-finish__button:focus {
+        outline: 2px solid var(--early-finish-primary-color);
+        outline-offset: 2px;
     }
 
     .early-finish__button:not(.early-finish__button--secondary):hover {

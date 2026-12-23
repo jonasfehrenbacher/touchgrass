@@ -18,6 +18,7 @@
 
 <TimerView
     {displayValue}
+    phaseLabel={translations.overtime}
     {textColor}
     {backgroundColor}
     {theme}

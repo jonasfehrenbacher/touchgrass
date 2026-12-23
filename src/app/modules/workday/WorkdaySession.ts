@@ -4,7 +4,7 @@ import { WEEKDAYS, type AppConfig } from "../../config";
 import { I18N } from "../../i18n/I18N";
 import { SetupInputParser } from "./SetupInputParser";
 import { Workday } from "./Workday";
-import { WorkdayTimer } from "./WorkdayTimer";
+import { WorkdayTimer, type CountdownPhase } from "./WorkdayTimer";
 import type { WorkdayPersistence } from "./persistence/WorkdayPersistence";
 
 export type WorkdaySessionStatus = "setup" | "waitingForStart" | "running" | "endOfDayPrompt" | "overtime" | "closed";
@@ -43,6 +43,7 @@ export interface WorkdaySessionRenderState {
     waitingMutedTextColor: string;
     waitingBackgroundColor: string;
     timerDisplayValue: string;
+    timerPhase: CountdownPhase | "overtime";
     workedDisplayValue: string;
     plannedWorkDisplayValue: string;
     remainingDisplayValue: string;
@@ -219,6 +220,7 @@ class SessionContext {
             waitingMutedTextColor: "",
             waitingBackgroundColor: this.config.state.waitingForStart.backgroundColor,
             timerDisplayValue: "",
+            timerPhase: "working",
             workedDisplayValue: "",
             plannedWorkDisplayValue: "",
             remainingDisplayValue: "",
@@ -303,11 +305,12 @@ class SessionContext {
         }
 
         const timer = this.timer();
-        const tier = timer.getTimerTier(now);
+        const { phase, tier } = timer.getCountdownState(now);
 
         return {
             ...base,
             timerDisplayValue: this.formatter.format(timer.getRemainingTime(now), this.showSeconds, false, false),
+            timerPhase: phase,
             ...this.summaryRender(now),
             timerTextColor: tier.textColor,
             timerProgressRatio: this.elapsedRatio(now),
@@ -333,6 +336,7 @@ class SessionContext {
         return {
             ...base,
             timerDisplayValue: this.formatter.format(duration, this.showSeconds, countUp, true),
+            timerPhase: "overtime",
             ...this.summaryRender(now),
             timerTextColor: this.config.state.overtime.textColor,
             timerBackgroundColor: this.config.state.overtime.backgroundColor,
@@ -553,6 +557,7 @@ class EndOfDayState extends BaseWorkdayState {
 
         return {
             ...renderState,
+            timerPhase: this.ctx.endOfDayIsEarly ? renderState.timerPhase : "overtime",
             endOfDayVisible: true,
             endOfDayIsEarly: this.ctx.endOfDayIsEarly,
             endOfDayIsBeforeStart: this.ctx.endOfDayIsBeforeStart,
@@ -619,6 +624,7 @@ export class WorkdaySession
             waitingMutedTextColor: "",
             waitingBackgroundColor: "",
             timerDisplayValue: "",
+            timerPhase: "working",
             workedDisplayValue: "",
             plannedWorkDisplayValue: "",
             remainingDisplayValue: "",

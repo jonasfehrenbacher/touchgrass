@@ -16,7 +16,15 @@
     export let onFinish: (() => void) | undefined = undefined;
 </script>
 
-<div class="end-of-day" role="dialog" aria-modal="true" aria-labelledby="end-of-day-title" data-tauri-drag-region="deep">
+<dialog
+    class="workday-dialog"
+    aria-labelledby="end-of-day-eyebrow end-of-day-title"
+    data-tauri-drag-region="deep"
+    oncancel={(event) => {
+        event.preventDefault();
+        onDismiss?.();
+    }}
+>
     <section
         class="end-of-day__panel"
         use:WindowPresenter.present={{ mode: "panel", position, alwaysOnTop, milkyGlass }}
@@ -28,7 +36,7 @@
         style:--end-of-day-danger-color={theme.dangerColor}
     >
         <span class="end-of-day__icon"><GrassIcon size={20} color={theme.primaryColor} /></span>
-        <p class="end-of-day__eyebrow">{translations.eyebrow}</p>
+        <p id="end-of-day-eyebrow" class="end-of-day__eyebrow">{translations.eyebrow}</p>
         <h2 id="end-of-day-title" class="end-of-day__title">{message}</h2>
         <div class="end-of-day__metrics">
             <div class="end-of-day__metric">
@@ -41,25 +49,17 @@
             </div>
         </div>
         <div class="end-of-day__actions">
-            <button class="end-of-day__button end-of-day__button--secondary" type="button" onclick={onDismiss}>
+            <button class="end-of-day__button end-of-day__button--secondary" type="button" data-screen-focus onclick={onDismiss}>
                 {translations.dismissButton}
             </button>
-            <button class="end-of-day__button" type="button" onclick={onFinish}>
+            <button id="end-of-day-confirm" class="end-of-day__button" type="button" onclick={onFinish}>
                 {translations.finishButton}
             </button>
         </div>
     </section>
-</div>
+</dialog>
 
 <style>
-    .end-of-day {
-        /* Transparent passthrough; the card below is the visible panel and the
-           window is sized to it by the fitWindow action. */
-        display: grid;
-        place-items: center;
-        background: transparent;
-    }
-
     .end-of-day__panel {
         position: relative;
         width: 360px;
@@ -130,6 +130,7 @@
 
     .end-of-day__actions {
         display: flex;
+        flex-wrap: wrap;
         justify-content: flex-end;
         gap: 12px;
         margin-top: 24px;
@@ -143,6 +144,11 @@
         padding: 9px 14px;
         font-weight: 700;
         transition: filter 0.15s ease;
+    }
+
+    .end-of-day__button:focus {
+        outline: 2px solid var(--end-of-day-primary-color);
+        outline-offset: 2px;
     }
 
     .end-of-day__button:not(.end-of-day__button--secondary):hover {

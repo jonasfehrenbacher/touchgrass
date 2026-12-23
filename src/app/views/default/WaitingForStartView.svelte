@@ -14,6 +14,7 @@
     export let alwaysOnTop = true;
     export let milkyGlass = false;
     export let translations: AppTranslations["waitingForStart"] = appTranslations.en.waitingForStart;
+    export let finishTitle: string;
     export let onClick: (() => void) | undefined = undefined;
 </script>
 
@@ -30,19 +31,22 @@
         <button
             type="button"
             class="waiting-for-start__pill waiting-for-start__pill--clickable"
-            title={translations.finishTitle}
+            title={finishTitle}
+            aria-label={finishTitle}
+            aria-describedby="waiting-for-start-time waiting-for-start-countdown"
+            data-screen-focus
             use:WindowDrag.clickable={{ onClick }}
         >
-            <span class="waiting-for-start__primary">
+            <span class="waiting-for-start__primary" id="waiting-for-start-time">
                 <span class="waiting-for-start__label">{translations.startsLabel}</span>
                 <span class="waiting-for-start__time">{startTime}</span>
             </span>
-            <span class="waiting-for-start__secondary">
+            <span class="waiting-for-start__secondary" id="waiting-for-start-countdown">
                 {translations.countdownPrefix} {countdown}
             </span>
         </button>
     {:else}
-        <output class="waiting-for-start__pill" aria-live="polite">
+        <div class="waiting-for-start__pill" role="timer">
             <span class="waiting-for-start__primary">
                 <span class="waiting-for-start__label">{translations.startsLabel}</span>
                 <span class="waiting-for-start__time">{startTime}</span>
@@ -50,7 +54,7 @@
             <span class="waiting-for-start__secondary">
                 {translations.countdownPrefix} {countdown}
             </span>
-        </output>
+        </div>
     {/if}
 </main>
 
@@ -97,7 +101,7 @@
 
     .waiting-for-start__pill--clickable:focus-visible {
         outline: 2px solid var(--waiting-for-start-text-color);
-        outline-offset: 2px;
+        outline-offset: -3px;
     }
 
     .waiting-for-start__primary {

@@ -106,7 +106,8 @@ class ClickableWindowDrag implements ClickableWindowDragHandle {
     };
 
     private readonly handleClick = (event: MouseEvent): void => {
-        if (this.nativeDragStarted) {
+        // Keyboard and assistive-technology clicks do not belong to a prior drag.
+        if (event.detail > 0 && this.nativeDragStarted) {
             this.nativeDragStarted = false;
             event.preventDefault();
             event.stopImmediatePropagation();

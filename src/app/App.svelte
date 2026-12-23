@@ -3,9 +3,10 @@
     import type { Event as TauriEvent } from "@tauri-apps/api/event";
     import { getCurrentWindow } from "@tauri-apps/api/window";
     import { LazyStore } from "@tauri-apps/plugin-store";
-    import { onDestroy, onMount } from "svelte";
+    import { onDestroy, onMount, tick } from "svelte";
     import { ConfigLoader, DEFAULT_THEME, SETTINGS_SAVED_EVENT, resolveStateTheme, type AppConfig, type StateThemeConfig, type ThemeConfig } from "./config";
     import { EndOfDayEffects } from "./desktop/EndOfDayEffects";
+    import { WindowPresenter } from "./desktop/WindowPresenter";
     import type { UpdateInfo } from "./desktop/UpdateInfo";
     import {
         GrassBorderCoordinator,
@@ -22,6 +23,7 @@
         type TimerMirrorState,
     } from "./desktop/TimerMirrorCoordinator";
     import { I18N } from "./i18n/I18N";
+    import { translations } from "./i18n/translations";
     import { Logger } from "./Logger";
     import {
         LocalStorageWorkdayPersistence,
@@ -45,7 +47,11 @@
         title: string;
         message: string;
         details: string;
+        dismissible: boolean;
+        returnFocusId: string;
     }
+
+    type Screen = "error" | "earlyFinish" | "endOfDay" | "overtime" | "waitingForStart" | "running" | "setup";
 
     // The Tauri Store persists to the OS app-data directory and survives restarts;
     // plain-browser dev has no backend, so it falls back to webview localStorage.
@@ -104,9 +110,18 @@
     let updateInstallMethod: UpdateInfo["installMethod"] = "manual";
     let installingUpdate = false;
     let updateFailed = false;
+    let screen: Screen | null;
+    let returnFocusId = "";
 
-    // Svelte reruns this reactive statement whenever renderState.status changes.
-    $: isTimerScreen = timerScreenStatuses.includes(renderState.status);
+    $: screen = appError ? "error"
+        : renderState.status === "endOfDayPrompt" ? (renderState.endOfDayIsEarly ? "earlyFinish" : "endOfDay")
+        : renderState.status === "closed" || (renderState.status === "setup" && !restored) ? null
+        : renderState.status;
+    $: if (!isAuxiliaryWindow && screen) void focusScreen(screen);
+    $: document.documentElement.lang = mirrorState?.language ?? config?.language ?? "en";
+    $: timerAnnouncement = renderState.status === "waitingForStart" || renderState.endOfDayIsBeforeStart
+        ? activeTranslations.waitingForStart.waiting
+        : isTimerScreenStatus(renderState.status) ? activeTranslations.timer[renderState.timerPhase] : "";
     $: scheduleUpdateChecks(isTauriAvailable && restored && (config?.system.updates.checkAutomatically ?? false));
 
     // Fire the native end-of-day effects once, the first time the session reaches
@@ -126,6 +141,45 @@
         void grassBorderCoordinator.sync(renderState, config, stateTheme(config.state.timer));
     }
 
+    async function focusScreen(next: Screen): Promise<void> {
+        await tick();
+        if (screen !== next) return;
+
+        const previousFocus = returnFocusId ? document.getElementById(returnFocusId) : null;
+        returnFocusId = "";
+        const target = previousFocus ?? document.querySelector<HTMLElement>("[data-screen-focus]");
+        const dialog = target?.closest("dialog");
+        if (target && dialog && !dialog.open) {
+            // Let the modal focus its preferred control as soon as it opens.
+            target.autofocus = true;
+            await WindowPresenter.showDialog(dialog);
+            // WebKit can skip autofocus when the dialog was hidden for sizing.
+            if (screen === next && dialog.open) target.focus({ preventScroll: true });
+        } else {
+            target?.focus({ preventScroll: true });
+        }
+    }
+
+    function wrapDialogFocus(event: KeyboardEvent): void {
+        // WebKitGTK can report Shift+Tab as "Unidentified" with code "Tab".
+        const isTab = event.key === "Tab" || event.code === "Tab";
+        if (!isTab || event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey) return;
+        const active = event.target;
+        if (!(active instanceof HTMLElement)) return;
+        const dialog = active.closest("dialog[open]");
+        if (!dialog) return;
+
+        // A webview can move focus out of the document at either end of a
+        // native dialog's tab order, even though its background is inert.
+        const controls = dialog.querySelectorAll<HTMLElement>("button:enabled, summary");
+        const first = controls[0];
+        const last = controls[controls.length - 1];
+        if (event.shiftKey ? active === first : active === last) {
+            event.preventDefault();
+            (event.shiftKey ? last : first).focus();
+        }
+    }
+
     function handleEndOfDayEffects(state: WorkdaySessionRenderState, loadedConfig: AppConfig): void {
         const hasReachedEndOfDay = state.status === "overtime"
             || (state.status === "endOfDayPrompt" && !state.endOfDayIsEarly);
@@ -140,8 +194,7 @@
         }
     }
 
-    // Reactive vars like isTimerScreen only recompute after the current sync block,
-    // so async handlers must check the freshly returned status directly.
+    // Async handlers check the freshly returned status before the UI updates.
     function isTimerScreenStatus(status: WorkdaySessionStatus): boolean {
         return timerScreenStatuses.includes(status);
     }
@@ -301,6 +354,7 @@
                 activeTranslations.settings.loadError,
                 error,
                 "settings.open",
+                "setup-open-settings",
             );
         } finally {
             openingSettings = false;
@@ -348,6 +402,7 @@
                 activeTranslations.app.workdayStartErrorMessage,
                 error,
                 "workday.start",
+                "setup-start-button",
             );
             return;
         } finally {
@@ -406,6 +461,7 @@
             return;
         }
 
+        const focusId = renderState.endOfDayIsEarly ? "early-finish-confirm" : "end-of-day-confirm";
         try {
             await Logger.info("workday.finish", "Finishing workday.");
             renderState = await session.finish();
@@ -416,6 +472,7 @@
                 activeTranslations.app.workdayFinishErrorMessage,
                 error,
                 "workday.finish",
+                focusId,
             );
         }
     }
@@ -495,12 +552,31 @@
         message: string,
         error: unknown,
         category: string,
+        focusId = document.activeElement?.id ?? "",
     ): void {
         const details = Logger.details(error);
-        appError = { title, message, details };
+        appError = {
+            title,
+            message,
+            details,
+            dismissible: appError?.dismissible ?? (restored && category !== "workday.timer"),
+            returnFocusId: appError?.returnFocusId ?? focusId,
+        };
         void Logger.error(category, message, details);
     }
+
+    function dismissAppError(): void {
+        if (!appError?.dismissible) return;
+        returnFocusId = appError.returnFocusId;
+        appError = null;
+    }
 </script>
+
+<svelte:window onkeydowncapture={wrapDialogFocus} />
+
+{#if !isAuxiliaryWindow}
+    <div class="visually-hidden" role="status">{timerAnnouncement}</div>
+{/if}
 
 {#if isGrassBorderWindow}
     {#if grassBorderState}
@@ -526,16 +602,19 @@
             overlayPosition={mirrorState.overlayPosition}
             alwaysOnTop={mirrorState.alwaysOnTop}
             milkyGlass={mirrorState.milkyGlass}
+            translations={translations[mirrorState.language].timer}
         />
     {:else if mirrorState}
         <RunTimerView
             displayValue={mirrorState.displayValue}
+            phase={mirrorState.phase}
             textColor={mirrorState.textColor}
             backgroundColor={mirrorState.backgroundColor}
             theme={mirrorState.theme}
             overlayPosition={mirrorState.overlayPosition}
             alwaysOnTop={mirrorState.alwaysOnTop}
             milkyGlass={mirrorState.milkyGlass}
+            translations={translations[mirrorState.language].timer}
         />
     {/if}
 {:else if appError}
@@ -547,10 +626,11 @@
         alwaysOnTop={config?.state.endOfDay.alwaysOnTop ?? true}
         translations={activeTranslations.errorPopup}
         onClose={closeApp}
+        onDismiss={appError.dismissible ? dismissAppError : undefined}
         onOpenConfig={openConfigFile}
         onOpenLog={openLogFile}
     />
-{:else if renderState.endOfDayVisible && renderState.endOfDayIsEarly && config}
+{:else if screen === "earlyFinish" && config}
     <EarlyFinishView
         message={config.state.endOfDay.message}
         theme={stateTheme(config.state.endOfDay)}
@@ -566,7 +646,7 @@
         onContinue={dismissEndOfDay}
         onFinish={finishWorkday}
     />
-{:else if renderState.endOfDayVisible && config}
+{:else if screen === "endOfDay" && config}
     <EndOfDayView
         message={config.state.endOfDay.message}
         theme={stateTheme(config.state.endOfDay)}
@@ -579,7 +659,7 @@
         onDismiss={dismissEndOfDay}
         onFinish={finishWorkday}
     />
-{:else if isTimerScreen && config && renderState.status === "overtime"}
+{:else if screen === "overtime" && config}
     <OvertimeView
         displayValue={renderState.timerDisplayValue}
         textColor={renderState.timerTextColor}
@@ -591,7 +671,7 @@
         translations={activeTranslations.timer}
         onClick={requestEndOfDay}
     />
-{:else if isTimerScreen && config && renderState.status === "waitingForStart"}
+{:else if screen === "waitingForStart" && config}
     <WaitingForStartView
         startTime={renderState.waitingStartDisplayValue}
         countdown={renderState.waitingCountdownDisplayValue}
@@ -603,11 +683,13 @@
         alwaysOnTop={config.state.waitingForStart.alwaysOnTop}
         milkyGlass={config.state.waitingForStart.milkyGlass}
         translations={activeTranslations.waitingForStart}
+        finishTitle={activeTranslations.timer.finishTitle}
         onClick={requestEndOfDay}
     />
-{:else if isTimerScreen && config}
+{:else if screen === "running" && config}
     <RunTimerView
         displayValue={renderState.timerDisplayValue}
+        phase={renderState.timerPhase}
         textColor={renderState.timerTextColor}
         backgroundColor={renderState.timerBackgroundColor}
         theme={stateTheme(config.state.timer)}
@@ -617,7 +699,7 @@
         translations={activeTranslations.timer}
         onClick={requestEndOfDay}
     />
-{:else if restored}
+{:else if screen === "setup"}
     <SetupView
         startTime={renderState.setupStartTime}
         duration={renderState.setupDuration}

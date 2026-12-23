@@ -91,7 +91,7 @@
 
     .tooltip:focus-visible {
         border-color: var(--tooltip-primary-color, var(--setup-primary-color));
-        outline: 2px solid color-mix(in srgb, var(--tooltip-primary-color, var(--setup-primary-color)) 28%, transparent);
+        outline: 2px solid var(--tooltip-primary-color, var(--setup-primary-color));
         outline-offset: 2px;
     }
 
