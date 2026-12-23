@@ -16,7 +16,13 @@ export interface SettingsConfig {
     source: string;
 }
 
-export type SettingsChanges = Record<string, boolean | number | string | null>;
+export type SettingsChanges = Record<string, boolean | number | string | TimerTierSetting[] | null>;
+
+export interface TimerTierSetting {
+    original_index: number | null;
+    min_remaining_ratio: number | null;
+    text_color: string;
+}
 
 export const WEEKDAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"] as const;
 export type Weekday = typeof WEEKDAYS[number];
@@ -71,6 +77,7 @@ export interface TimerStateConfig extends StateThemeConfig {
     position: string;
     alwaysOnTop: boolean;
     showSeconds: boolean;
+    showPhaseLabel: boolean;
     milkyGlass: boolean;
     backgroundColor: string;
     grassBorder: GrassBorderConfig;
@@ -228,6 +235,7 @@ export class ConfigLoader {
                 position: 'bottom-left',
                 alwaysOnTop: true,
                 showSeconds: true,
+                showPhaseLabel: true,
                 milkyGlass: true,
                 backgroundColor: 'rgba(18, 18, 18, 0.94)',
                 grassBorder: {

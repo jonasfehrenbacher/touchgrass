@@ -596,6 +596,7 @@
     {#if mirrorState?.status === "overtime"}
         <OvertimeView
             displayValue={mirrorState.displayValue}
+            showPhaseLabel={mirrorState.showPhaseLabel}
             textColor={mirrorState.textColor}
             backgroundColor={mirrorState.backgroundColor}
             theme={mirrorState.theme}
@@ -607,6 +608,7 @@
     {:else if mirrorState}
         <RunTimerView
             displayValue={mirrorState.displayValue}
+            showPhaseLabel={mirrorState.showPhaseLabel}
             phase={mirrorState.phase}
             textColor={mirrorState.textColor}
             backgroundColor={mirrorState.backgroundColor}
@@ -662,6 +664,7 @@
 {:else if screen === "overtime" && config}
     <OvertimeView
         displayValue={renderState.timerDisplayValue}
+        showPhaseLabel={config.state.timer.showPhaseLabel}
         textColor={renderState.timerTextColor}
         backgroundColor={renderState.timerBackgroundColor}
         theme={stateTheme(config.state.overtime)}
@@ -689,6 +692,7 @@
 {:else if screen === "running" && config}
     <RunTimerView
         displayValue={renderState.timerDisplayValue}
+        showPhaseLabel={config.state.timer.showPhaseLabel}
         phase={renderState.timerPhase}
         textColor={renderState.timerTextColor}
         backgroundColor={renderState.timerBackgroundColor}

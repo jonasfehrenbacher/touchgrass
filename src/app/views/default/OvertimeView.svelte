@@ -6,6 +6,7 @@
     import TimerView from "./TimerView.svelte";
 
     export let displayValue = "";
+    export let showPhaseLabel = true;
     export let textColor = "";
     export let backgroundColor = "";
     export let theme: ThemeConfig = DEFAULT_THEME;
@@ -19,6 +20,7 @@
 <TimerView
     {displayValue}
     phaseLabel={translations.overtime}
+    {showPhaseLabel}
     {textColor}
     {backgroundColor}
     {theme}

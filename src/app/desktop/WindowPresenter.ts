@@ -13,9 +13,9 @@
  * (`alwaysOnTop`) are both per-presentation, so each state decides independently.
  * `milkyGlass` requests platform-native blur/acrylic/vibrancy where supported.
  *
- * Re-fits on content size changes, but only applies configured placement when a
- * presentation is entered. No-op outside Tauri so plain-browser dev keeps
- * working.
+ * Re-fits on content size changes and applies placement on entry. An overlay
+ * whose width can change may also opt into placement on resize.
+ * No-op outside Tauri so plain-browser dev keeps working.
  */
 import { invoke } from '@tauri-apps/api/core';
 import {
@@ -30,7 +30,7 @@ import { Logger } from '../Logger';
 
 export type WindowPresentation =
     | { mode: 'panel'; position: string; alwaysOnTop: boolean; milkyGlass?: boolean }
-    | { mode: 'overlay'; position: string; alwaysOnTop: boolean; milkyGlass?: boolean };
+    | { mode: 'overlay'; position: string; alwaysOnTop: boolean; milkyGlass?: boolean; repositionOnResize?: boolean };
 
 /** Gap kept between the window and the screen edge, in logical pixels. */
 const EDGE_MARGIN = 16;
@@ -51,7 +51,10 @@ export class WindowPresenter {
         presentation: WindowPresentation,
     ) {
         this.current = presentation;
-        const observer = new ResizeObserver(() => this.requestSizeAndPlace(false));
+        const observer = new ResizeObserver(() => {
+            const reposition = this.current.mode === 'overlay' && this.current.repositionOnResize === true;
+            void this.requestSizeAndPlace(reposition);
+        });
         this.observer = observer;
 
         const initialFit = (async () => {

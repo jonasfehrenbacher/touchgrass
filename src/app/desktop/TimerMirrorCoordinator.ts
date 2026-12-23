@@ -11,6 +11,7 @@ export const TIMER_MIRROR_STATE_EVENT = "touchgrass-timer-mirror-state";
 export interface TimerMirrorState {
     status: "running" | "overtime";
     phase: WorkdaySessionRenderState["timerPhase"];
+    showPhaseLabel: boolean;
     language: AppConfig["language"];
     displayValue: string;
     textColor: string;
@@ -77,6 +78,7 @@ export class TimerMirrorCoordinator {
             return {
                 status: "overtime",
                 phase: renderState.timerPhase,
+                showPhaseLabel: config.state.timer.showPhaseLabel,
                 language: config.language,
                 displayValue: renderState.timerDisplayValue,
                 textColor: renderState.timerTextColor,
@@ -92,6 +94,7 @@ export class TimerMirrorCoordinator {
             return {
                 status: "running",
                 phase: renderState.timerPhase,
+                showPhaseLabel: config.state.timer.showPhaseLabel,
                 language: config.language,
                 displayValue: renderState.timerDisplayValue,
                 textColor: renderState.timerTextColor,

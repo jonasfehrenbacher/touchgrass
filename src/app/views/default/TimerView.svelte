@@ -9,6 +9,7 @@
 
     export let displayValue = "";
     export let phaseLabel: string;
+    export let showPhaseLabel = true;
     export let textColor = "";
     export let backgroundColor = "";
     export let theme: ThemeConfig = DEFAULT_THEME;
@@ -24,7 +25,7 @@
 <main
     class="timer"
     class:timer--compact={compact}
-    use:WindowPresenter.present={{ mode: "overlay", position: overlayPosition, alwaysOnTop, milkyGlass }}
+    use:WindowPresenter.present={{ mode: "overlay", position: overlayPosition, alwaysOnTop, milkyGlass, repositionOnResize: true }}
     style:--timer-value-width={valueWidth}
     style:--timer-background-color={backgroundColor}
     style:--timer-border-color={theme.borderColor}
@@ -42,14 +43,14 @@
             use:WindowDrag.clickable={{ onClick }}
         >
             <span class="timer__readout" id="timer-readout">
-                <span class="timer__state">{phaseLabel}</span>
+                <span class={showPhaseLabel ? "timer__state" : "visually-hidden"}>{phaseLabel}</span>
                 <span class="timer__value">{displayValue}</span>
             </span>
         </button>
     {:else}
         <div class="timer__pill" style:color={textColor} role="timer">
             <span class="timer__readout">
-                <span class="timer__state">{phaseLabel}</span>
+                <span class={showPhaseLabel ? "timer__state" : "visually-hidden"}>{phaseLabel}</span>
                 <span class="timer__value">{displayValue}</span>
             </span>
         </div>

@@ -3,7 +3,7 @@
     import { getCurrentWindow } from "@tauri-apps/api/window";
     import { onMount } from "svelte";
     import GrassIcon from "../../components/GrassIcon.svelte";
-    import { ConfigLoader, DEFAULT_THEME, WEEKDAYS, resolveStateTheme, type AppConfig, type SettingsChanges, type SettingsConfig, type SetupStateConfig, type Weekday } from "../../config";
+    import { ConfigLoader, DEFAULT_THEME, WEEKDAYS, resolveStateTheme, type AppConfig, type SettingsChanges, type SettingsConfig, type SetupStateConfig, type TimerTierSetting, type Weekday } from "../../config";
     import { UPDATE_INFO_EVENT, type UpdateInfo } from "../../desktop/UpdateInfo";
     import { translations } from "../../i18n/translations";
     import { Logger } from "../../Logger";
@@ -17,6 +17,8 @@
     type ScheduleDraft = ScheduleFields & {
         weekdays: Record<Weekday, ScheduleDayDraft>;
     };
+    type TierDraft = { id: number; originalIndex: number | null; percentage: number | undefined; textColor: string };
+    type TierField = "percentage" | "color";
     const sections: Section[] = ["general", "display", "alerts"];
     const positionSettings = [
         { key: "state.timer.position", label: "position" },
@@ -30,6 +32,7 @@
             theme: config.theme,
             "state.timer.position": state.timer.position,
             "state.timer.show_seconds": state.timer.showSeconds,
+            "state.timer.show_phase_label": state.timer.showPhaseLabel,
             "state.timer.always_on_top": state.timer.alwaysOnTop,
             "state.timer.grass_border.enabled": state.timer.grassBorder.enabled,
             "state.overtime.position": state.overtime.position,
@@ -61,6 +64,28 @@
         };
     }
 
+    function tierPercentage(ratio: number | null): number {
+        return Number(((ratio ?? 0) * 100).toPrecision(15));
+    }
+
+    function isTierPercentage(value: number | undefined): value is number {
+        return value !== undefined && value >= 0 && value <= 100;
+    }
+
+    function readTierColor(color: string): { hex: string; alpha?: string } | null {
+        color = color.trim();
+        if (/^#[\da-f]{6}(?:[\da-f]{2})?$/i.test(color)) return { hex: color.slice(0, 7) };
+
+        const parts = /^rgba\((.*)\)$/.exec(color)?.[1].split(",").map((part) => part.trim());
+        if (parts?.length !== 4 || !CSS.supports("color", color)) return null;
+        const [red, green, blue, alpha] = parts;
+        const channels = [red, green, blue];
+        if (channels.some((channel) => !/^\+?\d+$/.test(channel) || Number(channel) > 255)
+            || alpha === "" || !(Number(alpha) >= 0 && Number(alpha) <= 1)) return null;
+
+        return { hex: "#" + channels.map((channel) => Number(channel).toString(16).padStart(2, "0")).join(""), alpha };
+    }
+
     let section: Section = "general";
     let loaded: SettingsConfig | null = null;
     let original: ReturnType<typeof settingsValues> | null = null;
@@ -68,6 +93,10 @@
     let schedule: ScheduleDraft | null = null;
     let originalSchedule: ScheduleDraft | null = null;
     let invalidSchedule: { day: ScheduleDay; field: ScheduleField } | null = null;
+    let timerTiers: TierDraft[] = [];
+    let originalTiers: TierDraft[] = [];
+    let nextTierId = 0;
+    let invalidTier: { id: number; field: TierField } | null = null;
     let showWeekdays = false;
     let content: HTMLElement;
     let busy = false;
@@ -85,7 +114,8 @@
     $: changedValues = Object.fromEntries(
         Object.entries(draft ?? {}).filter(([key, value]) => original?.[key as keyof ReturnType<typeof settingsValues>] !== value),
     ) as SettingsChanges;
-    $: dirty = JSON.stringify(schedule) !== JSON.stringify(originalSchedule) || Object.keys(changedValues).length > 0;
+    $: tiersChanged = JSON.stringify(timerTiers) !== JSON.stringify(originalTiers);
+    $: dirty = tiersChanged || JSON.stringify(schedule) !== JSON.stringify(originalSchedule) || Object.keys(changedValues).length > 0;
     $: installation = updateInfo?.installation;
     $: updating = requestingInstall || (installation !== undefined && installation.status !== "idle" && installation.status !== "failed");
     $: installFailed = installRequestFailed || installation?.status === "failed";
@@ -97,6 +127,9 @@
     $: previewTheme = loaded && draft
         ? resolveStateTheme({ ...loaded.config, theme: draft.theme }, loaded.config.state.timer)
         : null;
+    $: previewTier = timerTiers.reduce<TierDraft | undefined>((highest, tier) =>
+        isTierPercentage(tier.percentage) && tier.percentage > (highest?.percentage ?? -1) && readTierColor(tier.textColor)
+            ? tier : highest, undefined);
 
     onMount(() => {
         void load();
@@ -128,13 +161,22 @@
         }
     }
 
-    function setLoaded(settings: SettingsConfig): void {
+    function setLoaded(settings: SettingsConfig, keepTierIds = false): void {
         loaded = settings;
         original = settingsValues(settings.config);
         draft = { ...original };
         originalSchedule = scheduleValues(settings.config.state.setup);
         schedule = scheduleValues(settings.config.state.setup);
+        originalTiers = settings.config.state.timer.tiers.map((tier, index) => ({
+            id: keepTierIds ? timerTiers[index].id : index,
+            originalIndex: index,
+            percentage: tierPercentage(tier.minRemainingRatio),
+            textColor: tier.textColor,
+        }));
+        timerTiers = originalTiers.map((tier) => ({ ...tier }));
+        if (!keepTierIds) nextTierId = timerTiers.length;
         invalidSchedule = null;
+        invalidTier = null;
         soundFileError = "";
     }
 
@@ -157,9 +199,11 @@
         if (!loaded || !schedule || !originalSchedule || !dirty || busy) return;
 
         invalidSchedule = null;
+        invalidTier = null;
         error = "";
         details = "";
         const changes = { ...changedValues };
+        if (tiersChanged && !addTierChanges(changes, loaded.config.state.timer.tiers)) return;
         if (!addScheduleChanges(changes, "default", schedule, originalSchedule)) return;
 
         for (const day of WEEKDAYS) {
@@ -179,7 +223,7 @@
 
         busy = true;
         try {
-            setLoaded(await ConfigLoader.saveSettings(loaded.source, changes));
+            setLoaded(await ConfigLoader.saveSettings(loaded.source, changes), true);
             saved = true;
         } catch (reason) {
             error = labels.saveError;
@@ -187,6 +231,62 @@
         } finally {
             busy = false;
         }
+    }
+
+    function addTierChanges(changes: SettingsChanges, original: AppConfig["state"]["timer"]["tiers"]): boolean {
+        const tiers: TimerTierSetting[] = [];
+        for (const tier of timerTiers) {
+            const { id, originalIndex, percentage } = tier;
+            if (!isTierPercentage(percentage)) {
+                return showTierError(id, "percentage");
+            }
+            if (!readTierColor(tier.textColor)) return showTierError(id, "color");
+
+            const previous = originalIndex === null ? undefined : original[originalIndex];
+            tiers.push({
+                original_index: originalIndex,
+                min_remaining_ratio: previous && percentage === tierPercentage(previous.minRemainingRatio)
+                    ? previous.minRemainingRatio
+                    : percentage / 100,
+                text_color: tier.textColor.trim(),
+            });
+        }
+        changes["state.timer.tiers"] = tiers;
+        return true;
+    }
+
+    function showTierError(id: number, field: TierField): false {
+        invalidTier = { id, field };
+        if (section !== "display") selectSection("display");
+        requestAnimationFrame(() => document.getElementById(`settings-tier-${field}-${id}`)?.focus());
+        return false;
+    }
+
+    function addTier(): void {
+        const last = timerTiers[timerTiers.length - 1];
+        const id = nextTierId++;
+        timerTiers = [...timerTiers, { id, originalIndex: null, percentage: undefined, textColor: last.textColor }];
+        requestAnimationFrame(() => document.getElementById(`settings-tier-percentage-${id}`)?.focus());
+    }
+
+    function removeTier(index: number): void {
+        if (timerTiers.length <= 1) return;
+        const id = timerTiers[index].id;
+        timerTiers = timerTiers.filter((tier) => tier.id !== id);
+        if (invalidTier?.id === id) invalidTier = null;
+        const neighbor = timerTiers[Math.min(index, timerTiers.length - 1)];
+        requestAnimationFrame(() => document.getElementById(`settings-tier-percentage-${neighbor.id}`)?.focus());
+    }
+
+    function pickTierColor(tier: TierDraft, hex: string): void {
+        const current = tier.textColor.trim();
+        const alpha = readTierColor(current)?.alpha;
+        const rgb = [1, 3, 5].map((offset) => Number.parseInt(hex.slice(offset, offset + 2), 16));
+        const textColor = alpha === undefined
+            ? hex + (/^#[\da-f]{8}$/i.test(current) ? current.slice(7) : "")
+            : `rgba(${rgb.join(", ")}, ${alpha})`;
+        timerTiers = timerTiers.map((row) => row.id === tier.id ? { ...row, textColor } : row);
+        invalidTier = null;
     }
 
     function addScheduleChanges(changes: SettingsChanges, day: ScheduleDay, draft: ScheduleFields, previous: ScheduleFields): boolean {
@@ -293,6 +393,7 @@
     style:--error={settingsTheme.dangerColor}
     style:color-scheme={themeName === "light" ? "light" : "dark"}
     lang={language}
+    novalidate
     onsubmit={(event) => {
         event.preventDefault();
         void save();
@@ -522,16 +623,96 @@
                         {/if}
                     </section>
                 {:else if section === "display"}
-                    <div class="settings__preview">
-                        <span>{labels.preview}</span>
-                        <span
-                            class="settings__timer"
-                            style:background={previewTheme?.backgroundColor}
-                            style:color={loaded.config.state.timer.tiers.reduce((highest, tier) =>
-                                (tier.minRemainingRatio ?? 0) > (highest.minRemainingRatio ?? 0) ? tier : highest
-                            ).textColor}
-                        >{draft["state.timer.show_seconds"] ? "07:58:32" : "07:59"}</span>
+                    <div class="settings__group">
+                        <div class="settings__preview">
+                            <span>{labels.preview}</span>
+                            <span
+                                class="settings__timer"
+                                style:background={previewTheme?.backgroundColor}
+                                style:color={previewTier?.textColor ?? originalTiers[0]?.textColor}
+                            >
+                                {#if draft["state.timer.show_phase_label"]}
+                                    <span class="settings__timer-phase">{translations[language].timer.working}</span>
+                                {/if}
+                                {draft["state.timer.show_seconds"] ? "08:00:00" : "08:00"}
+                            </span>
+                        </div>
+                        <label class="settings__row">
+                            <span>{labels.showPhaseLabel}</span>
+                            <input class="settings__switch" type="checkbox" role="switch" bind:checked={draft["state.timer.show_phase_label"]} />
+                        </label>
+                        <label class="settings__row">
+                            <span>{labels.seconds}</span>
+                            <input class="settings__switch" type="checkbox" role="switch" bind:checked={draft["state.timer.show_seconds"]} />
+                        </label>
                     </div>
+                    <section class="settings__group" aria-labelledby="settings-countdown-colors">
+                        <div class="settings__tier-heading">
+                            <h3 id="settings-countdown-colors">{labels.countdownColors}</h3>
+                            <button class="settings__tier-add" type="button" onclick={addTier}>
+                                <span aria-hidden="true">+</span> {labels.addTier}
+                            </button>
+                        </div>
+                        <p class="settings__tier-hint">{labels.countdownColorHint}</p>
+                        <div class="settings__tier-grid">
+                            <span class="settings__tier-column">{labels.tierThreshold}</span>
+                            <span class="settings__tier-column">{labels.tierColor}</span>
+                            <span aria-hidden="true"></span>
+                            {#each timerTiers as tier, index (tier.id)}
+                                {@const tierError = invalidTier?.id === tier.id ? invalidTier.field : null}
+                                {@const colorInput = readTierColor(tier.textColor)}
+                                <div class="settings__tier-percent">
+                                    <input
+                                        id={`settings-tier-percentage-${tier.id}`}
+                                        class="settings__control settings__tier-field"
+                                        type="number"
+                                        min="0"
+                                        max="100"
+                                        step="any"
+                                        bind:value={tier.percentage}
+                                        aria-label={`${labels.tierThresholdPercent} (${index + 1})`}
+                                        aria-invalid={tierError === "percentage"}
+                                        aria-describedby={tierError === "percentage" ? "settings-tier-error" : undefined}
+                                        oninput={() => (invalidTier = null)}
+                                    />
+                                    <span aria-hidden="true">%</span>
+                                </div>
+                                <div class="settings__tier-color">
+                                    <input
+                                        class="settings__tier-picker"
+                                        type="color"
+                                        value={colorInput?.hex ?? "#000000"}
+                                        aria-label={`${labels.pickTierColor} (${index + 1})`}
+                                        onchange={(event) => pickTierColor(tier, event.currentTarget.value)}
+                                    />
+                                    <input
+                                        id={`settings-tier-color-${tier.id}`}
+                                        class="settings__control settings__tier-field"
+                                        type="text"
+                                        spellcheck="false"
+                                        bind:value={tier.textColor}
+                                        aria-label={`${labels.tierColor} (${index + 1})`}
+                                        aria-invalid={tierError === "color"}
+                                        aria-describedby={tierError === "color" ? "settings-tier-error" : undefined}
+                                        oninput={() => (invalidTier = null)}
+                                    />
+                                </div>
+                                <button
+                                    class="settings__tier-remove"
+                                    type="button"
+                                    disabled={timerTiers.length === 1}
+                                    aria-label={`${labels.removeTier} (${index + 1})`}
+                                    title={labels.removeTier}
+                                    onclick={() => removeTier(index)}
+                                >×</button>
+                                {#if tierError}
+                                    <p class="settings__tier-error" id="settings-tier-error" role="alert">
+                                        {tierError === "percentage" ? labels.invalidTierThreshold : labels.invalidTierColor}
+                                    </p>
+                                {/if}
+                            {/each}
+                        </div>
+                    </section>
                     <section class="settings__group" aria-labelledby="settings-timer">
                         <h3 id="settings-timer">{labels.timer}</h3>
                         {#each positionSettings as { key, label }}
@@ -547,10 +728,6 @@
                                 </select>
                             </label>
                         {/each}
-                        <label class="settings__row">
-                            <span>{labels.seconds}</span>
-                            <input class="settings__switch" type="checkbox" role="switch" bind:checked={draft["state.timer.show_seconds"]} />
-                        </label>
                         <label class="settings__row">
                             <span>{labels.alwaysOnTop}</span>
                             <input class="settings__switch" type="checkbox" role="switch" bind:checked={draft["state.timer.always_on_top"]} />
@@ -769,7 +946,6 @@
     }
 
     .settings__group,
-    .settings__preview,
     .settings__error {
         overflow-wrap: anywhere;
         border: 1px solid var(--line);
@@ -989,12 +1165,111 @@
     }
 
     .settings__timer {
+        display: flex;
+        align-items: baseline;
+        gap: 7px;
         border: 1px solid var(--line);
         border-radius: 20px;
         padding: 5px 13px;
         font-size: 1rem;
         font-variant-numeric: tabular-nums;
         font-weight: 700;
+    }
+
+    .settings__timer-phase {
+        font-size: 0.72rem;
+    }
+
+    .settings__tier-heading {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding-inline-end: 14px;
+    }
+
+    .settings__tier-add,
+    .settings__tier-remove {
+        border: 0;
+        border-radius: 6px;
+        background: transparent;
+        color: var(--accent);
+        padding: 5px 8px;
+        font-weight: 650;
+    }
+
+    .settings__tier-add:hover,
+    .settings__tier-remove:hover:not(:disabled) {
+        background: var(--accent-surface);
+    }
+
+    .settings__tier-hint {
+        margin: 0;
+        padding: 0 17px 10px;
+        color: var(--muted);
+        font-size: 0.78rem;
+    }
+
+    .settings__tier-grid {
+        display: grid;
+        grid-template-columns: minmax(75px, 1fr) minmax(0, 2.5fr) auto;
+        align-items: center;
+        gap: 7px 10px;
+        border-top: 1px solid var(--line);
+        padding: 10px 17px 14px;
+    }
+
+    .settings__tier-column {
+        color: var(--muted);
+        font-size: 0.76rem;
+        font-weight: 650;
+    }
+
+    .settings__tier-percent,
+    .settings__tier-color {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        min-width: 0;
+    }
+
+    .settings__tier-percent {
+        color: var(--muted);
+    }
+
+    .settings__tier-field {
+        width: 100%;
+        max-width: none;
+        padding: 5px 7px;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .settings__tier-field[aria-invalid="true"] {
+        border-color: var(--error);
+    }
+
+    .settings__tier-picker {
+        flex: 0 0 30px;
+        width: 30px;
+        height: 30px;
+        border: 1px solid var(--line);
+        border-radius: 7px;
+        background: var(--control);
+        padding: 3px;
+        cursor: pointer;
+    }
+
+    .settings__tier-remove {
+        color: var(--muted);
+        font-size: 1.05rem;
+        line-height: 1;
+    }
+
+    .settings__tier-error {
+        grid-column: 1 / -1;
+        margin: 0;
+        color: var(--error);
+        font-size: 0.78rem;
     }
 
     .settings__volume {

@@ -8,6 +8,7 @@
 
     export let displayValue = "";
     export let phase: WorkdaySessionRenderState["timerPhase"];
+    export let showPhaseLabel = true;
     export let textColor = "";
     export let backgroundColor = "";
     export let theme: ThemeConfig = DEFAULT_THEME;
@@ -21,6 +22,7 @@
 <TimerView
     {displayValue}
     phaseLabel={translations[phase]}
+    {showPhaseLabel}
     {textColor}
     {backgroundColor}
     {theme}

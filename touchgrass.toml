@@ -65,6 +65,8 @@ milky_glass = false
 position = "bottom-left"
 always_on_top = true
 show_seconds = true
+# Show the Working, Ending, and Overtime labels on the timer pill.
+show_phase_label = true
 # Whether the timer window should request OS-native blur/acrylic/vibrancy.
 milky_glass = false
 background_color = "rgba(18, 18, 18, 0.94)"

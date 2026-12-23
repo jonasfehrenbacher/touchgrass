@@ -16,7 +16,7 @@ use std::{
     io::Write,
     path::{Path, PathBuf},
 };
-use toml_edit::{Document, InlineTable, Item, Table, TableLike, Value};
+use toml_edit::{Array, ArrayOfTables, Document, InlineTable, Item, Table, TableLike, Value};
 
 const CONFIG_DIR_NAME: &str = "com.fehrenworks.touchgrass";
 const CONFIG_FILE_NAME: &str = "touchgrass.toml";
@@ -66,6 +66,7 @@ impl Defaults {
     const TIMER_POSITION: &'static str = "bottom-left";
     const TIMER_ALWAYS_ON_TOP: bool = true;
     const TIMER_SHOW_SECONDS: bool = true;
+    const TIMER_SHOW_PHASE_LABEL: bool = true;
     const TIMER_MILKY_GLASS: bool = true;
     const TIMER_BACKGROUND_COLOR: &'static str = "rgba(18, 18, 18, 0.94)";
     const TIMER_GRASS_BORDER_ENABLED: bool = true;
@@ -355,6 +356,8 @@ pub struct TimerStateConfig {
     pub always_on_top: bool,
     /// Whether the timer should include seconds in its display.
     pub show_seconds: bool,
+    /// Whether the timer pill shows the current phase alongside the time.
+    pub show_phase_label: bool,
     /// Whether the timer window should request native OS blur/acrylic/vibrancy.
     pub milky_glass: bool,
     /// Timer background color as a CSS `rgba(...)`, `#RRGGBB`, or `#RRGGBBAA` color.
@@ -372,6 +375,7 @@ impl Default for TimerStateConfig {
             position: Defaults::TIMER_POSITION.to_string(),
             always_on_top: Defaults::TIMER_ALWAYS_ON_TOP,
             show_seconds: Defaults::TIMER_SHOW_SECONDS,
+            show_phase_label: Defaults::TIMER_SHOW_PHASE_LABEL,
             milky_glass: Defaults::TIMER_MILKY_GLASS,
             background_color: Defaults::TIMER_BACKGROUND_COLOR.to_string(),
             grass_border: GrassBorderConfig::default(),
@@ -668,19 +672,15 @@ pub enum SettingValue {
     Integer(i64),
     Decimal(f64),
     Text(String),
+    TimerTiers(Vec<TimerTierSetting>),
     Unset(()),
 }
 
-impl SettingValue {
-    fn into_value(self) -> Option<Value> {
-        Some(match self {
-            Self::Toggle(value) => value.into(),
-            Self::Integer(value) => value.into(),
-            Self::Decimal(value) => value.into(),
-            Self::Text(value) => value.into(),
-            Self::Unset(()) => return None,
-        })
-    }
+#[derive(Deserialize)]
+pub struct TimerTierSetting {
+    original_index: Option<usize>,
+    #[serde(flatten)]
+    tier: TimerTierConfig,
 }
 
 impl ConfigLoader {
@@ -724,14 +724,29 @@ impl ConfigLoader {
             let mut inline = false;
             while let Some(segment) = segments.next() {
                 if segments.peek().is_none() {
-                    if let Some(mut value) = value.into_value() {
-                        let item = table.entry(segment).or_insert(Item::None);
-                        if let Some(previous) = item.as_value() {
-                            *value.decor_mut() = previous.decor().clone();
+                    match value {
+                        SettingValue::Toggle(value) => {
+                            Self::write_value(table, segment, value.into())
                         }
-                        *item = Item::Value(value);
-                    } else {
-                        table.remove(segment);
+                        SettingValue::Integer(value) => {
+                            Self::write_value(table, segment, value.into())
+                        }
+                        SettingValue::Decimal(value) => {
+                            Self::write_value(table, segment, value.into())
+                        }
+                        SettingValue::Text(value) => {
+                            Self::write_value(table, segment, value.into())
+                        }
+                        SettingValue::TimerTiers(tiers) if key == "state.timer.tiers" => {
+                            let item = table.entry(segment).or_insert(Item::None);
+                            Self::write_timer_tiers(item, tiers, inline);
+                        }
+                        SettingValue::TimerTiers(_) => {
+                            return Err(format!("Cannot edit {key} as timer tiers."))
+                        }
+                        SettingValue::Unset(()) => {
+                            table.remove(segment);
+                        }
                     }
                     break;
                 }
@@ -754,6 +769,65 @@ impl ConfigLoader {
         let config = Self::validate_config(Self::parse(&path, &source)?)?;
         Self::replace_config_file(&path, &source, original_source)?;
         Ok(SettingsConfig { config, source })
+    }
+
+    fn write_value(table: &mut dyn TableLike, key: &str, mut value: Value) {
+        let item = table.entry(key).or_insert(Item::None);
+        if let Some(previous) = item.as_value() {
+            *value.decor_mut() = previous.decor().clone();
+        }
+        *item = Item::Value(value);
+    }
+
+    fn write_timer_tiers(item: &mut Item, tiers: Vec<TimerTierSetting>, inline: bool) {
+        // Keep surviving rows in their original TOML form, including their comments.
+        if inline || item.as_array().is_some() {
+            let previous = item.as_array();
+            let mut array = previous.cloned().unwrap_or_else(Array::new);
+            array.clear();
+            for entry in tiers {
+                let mut row = entry
+                    .original_index
+                    .and_then(|index| previous?.get(index)?.as_inline_table())
+                    .cloned()
+                    .unwrap_or_default();
+                Self::write_timer_tier(&mut row, entry.tier);
+                array.push_formatted(row.into());
+            }
+            *item = Item::Value(array.into());
+        } else {
+            let previous = item.as_array_of_tables();
+            let mut array = ArrayOfTables::new();
+            for entry in tiers {
+                let mut row = entry
+                    .original_index
+                    .and_then(|index| previous?.get(index))
+                    .cloned()
+                    .unwrap_or_default();
+                Self::write_timer_tier(&mut row, entry.tier);
+                array.push(row);
+            }
+            *item = Item::ArrayOfTables(array);
+        }
+    }
+
+    fn write_timer_tier(row: &mut dyn TableLike, tier: TimerTierConfig) {
+        if let Some(ratio) = tier.min_remaining_ratio {
+            let previous = row.get("min_remaining_ratio");
+            let previous_ratio = previous.and_then(|value| {
+                value
+                    .as_float()
+                    .or_else(|| value.as_integer().map(|value| value as f64))
+            });
+            if previous_ratio != Some(ratio) {
+                Self::write_value(row, "min_remaining_ratio", ratio.into());
+            }
+        } else {
+            row.remove("min_remaining_ratio");
+        }
+        if row.get("text_color").and_then(Item::as_str) != Some(&tier.text_color) {
+            Self::write_value(row, "text_color", tier.text_color.into());
+        }
     }
 
     fn replace_config_file(path: &Path, source: &str, original_source: &str) -> Result<(), String> {
